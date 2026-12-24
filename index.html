@@ -1,0 +1,2990 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#000000">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>PulsoHIIT — Prototipo Móvil Interactivo</title>
+  <!-- Tailwind CSS CDN para utilidades responsivas y tipografía -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Tipografía principal Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    /* ========================================================================
+       VARIABLES DE DISEÑO AMOLED DARK MODE Y ESTILOS BASE
+    ======================================================================== */
+    :root {
+      --bg-stage: #070709;
+      --bg-amoled: #000000;
+      --bg-surface: #141417;
+      --bg-surface-2: #1c1c21;
+      --border-subtle: #26262B;
+      --zone-blue: #0EA5E9;
+      --zone-green: #22C55E;
+      --zone-yellow: #FACC15;
+      --zone-orange: #FB923C;
+      --zone-red: #F43F5E;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--bg-stage);
+      color: #FFFFFF;
+      overflow-x: hidden;
+    }
+
+    /* Fondo ambiental sutil para escritorio */
+    .desktop-stage {
+      background:
+        radial-gradient(circle at 20% 15%, rgba(14, 165, 233, 0.08), transparent 40%),
+        radial-gradient(circle at 80% 85%, rgba(244, 63, 94, 0.07), transparent 42%),
+        var(--bg-stage);
+    }
+
+    /* Dígitos tabulares para temporizadores y rangos estables */
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Marco realista de smartphone Android en escritorio, pantalla completa en móvil */
+    .phone-frame {
+      width: 100%;
+      height: 100dvh;
+      min-height: 580px;
+      background: var(--bg-amoled);
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    @media (min-width: 1024px) {
+      .phone-frame {
+        width: 392px;
+        height: 812px;
+        max-height: 92vh;
+        border-radius: 44px;
+        border: 8px solid #1e1e24;
+        box-shadow:
+          0 32px 85px rgba(0, 0, 0, 0.88),
+          0 0 0 1px rgba(255, 255, 255, 0.08);
+      }
+    }
+
+    /* Ocultar scrollbars en contenedores internos y filtros horizontales */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    /* Efecto táctil suave para botones */
+    .btn-press {
+      transition: transform 0.12s ease, opacity 0.15s ease, border-color 0.15s ease;
+    }
+    .btn-press:active {
+      transform: scale(0.96);
+    }
+
+    /* Animaciones discretas de entrada y celebración */
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-up {
+      animation: fadeUp 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    @keyframes subtleBounce {
+      0%, 100% { transform: translate(-50%, 0); }
+      50% { transform: translate(-50%, -3px); }
+    }
+    .pointer-bounce {
+      animation: subtleBounce 1.4s ease-in-out infinite;
+    }
+
+    @keyframes trophyPop {
+      0% { transform: scale(0.93); opacity: 0; }
+      70% { transform: scale(1.02); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .trophy-pop {
+      animation: trophyPop 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    /* Guía opcional de zonas UX (TOP 7% · DUAL 25% · MÉTRICAS 21% · BARRAS 36% · PULGAR 11%) */
+    .show-zones .zone-guide {
+      border: 1px dashed rgba(56, 189, 248, 0.7);
+      background-image: linear-gradient(to bottom, rgba(56, 189, 248, 0.08), rgba(56, 189, 248, 0.02));
+      border-radius: 16px;
+      position: relative;
+    }
+    .zone-label {
+      display: none;
+    }
+    .show-zones .zone-label {
+      display: inline-flex;
+      position: absolute;
+      top: 3px;
+      right: 6px;
+      padding: 1px 6px;
+      border-radius: 999px;
+      font-size: 9px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      background: rgba(14, 165, 233, 0.24);
+      color: #7dd3fc;
+      border: 1px solid rgba(56, 189, 248, 0.5);
+      pointer-events: none;
+      z-index: 15;
+    }
+
+    /* Lienzo de confeti y serpentinas dentro del teléfono */
+    .confetti-layer {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 35;
+    }
+
+    /* Estilo del recibo térmico (plantilla Ticket) */
+    .receipt-paper {
+      background: #f6f4ee;
+      color: #161618;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      background-image: repeating-linear-gradient(
+        0deg,
+        transparent,
+        transparent 18px,
+        rgba(0, 0, 0, 0.025) 18px,
+        rgba(0, 0, 0, 0.025) 19px
+      );
+    }
+
+    /* Slider personalizado para el panel demo */
+    input[type="range"].demo-slider {
+      accent-color: #38BDF8;
+    }
+  </style>
+</head>
+<body class="desktop-stage min-h-screen flex items-center justify-center lg:py-5 lg:px-6">
+
+  <!-- CONTENEDOR PRINCIPAL: PANEL DEMO (ESCRITORIO) + MARCO MÓVIL -->
+  <div class="w-full max-w-[1060px] flex flex-col lg:flex-row items-center lg:items-start justify-center lg:gap-9">
+
+    <!-- PANEL LATERAL DE CONTROL DEMO (VISIBLE EN ESCRITORIO) -->
+    <aside class="hidden lg:flex w-[320px] flex-col gap-3.5 bg-[#101014]/95 border border-[#24242b] rounded-3xl p-5 shadow-2xl mt-2">
+      <div class="flex items-center justify-between">
+        <div>
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-sky-500/15 border border-sky-400/35 text-sky-300 text-[10px] font-extrabold uppercase tracking-wider">
+            <span class="w-1.5 h-1.5 rounded-full bg-sky-400"></span>
+            Panel Demo
+          </span>
+          <h2 class="text-lg font-black text-white mt-1.5 tracking-tight">PulsoHIIT</h2>
+        </div>
+        <button onclick="resetDemo()" class="btn-press px-2.5 py-1.5 rounded-xl bg-[#1a1a20] border border-[#2a2a33] text-[11px] font-semibold text-zinc-300 hover:text-white hover:border-zinc-500">
+          Reiniciar
+        </button>
+      </div>
+
+      <p class="text-[11.5px] text-zinc-400 leading-relaxed">
+        Prototipo AMOLED con <strong class="text-zinc-200">Cockpit Equilibrado (25% / 21%)</strong>, curva cromática azul→rojo, <strong class="text-zinc-200">100 logros</strong>, confeti y auto-calibración post-entreno.
+      </p>
+
+      <!-- Velocidad del temporizador -->
+      <div class="bg-[#16161b] border border-[#25252d] rounded-2xl p-3">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-zinc-400">Velocidad del timer</span>
+          <span id="demoSpeedBadge" class="text-[10px] font-black text-sky-400 tabular-nums">1× Normal</span>
+        </div>
+        <div class="grid grid-cols-2 gap-1.5">
+          <button id="btnSpeed1" onclick="setDemoSpeed(1)" class="btn-press py-1.5 rounded-xl text-xs font-bold border border-sky-400/50 bg-sky-500/20 text-sky-200">1× Normal</button>
+          <button id="btnSpeed10" onclick="setDemoSpeed(10)" class="btn-press py-1.5 rounded-xl text-xs font-bold border border-[#2a2a33] bg-[#0e0e12] text-zinc-400">10× Demo</button>
+        </div>
+      </div>
+
+      <!-- Calibración de Edad y Escala en vivo -->
+      <div class="bg-[#16161b] border border-[#25252d] rounded-2xl p-3 flex flex-col gap-2.5">
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-zinc-400">Edad en vivo</span>
+            <span id="demoAgeLabel" class="text-xs font-black text-white tabular-nums">33 años</span>
+          </div>
+          <input id="demoAgeSlider" type="range" min="18" max="80" value="33" oninput="updateDemoAge(this.value)" class="demo-slider w-full cursor-pointer">
+        </div>
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-zinc-400">Escala máquina</span>
+          <div class="inline-flex bg-[#0d0d10] border border-[#26262b] rounded-lg p-0.5 gap-0.5">
+            <button id="demoScale10" onclick="updateDemoScale(10)" class="px-2 py-1 rounded-md text-[10px] font-bold bg-white text-black">0–10</button>
+            <button id="demoScale20" onclick="updateDemoScale(20)" class="px-2 py-1 rounded-md text-[10px] font-bold text-zinc-400">0–20</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Navegación rápida demo -->
+      <div>
+        <span class="block text-[10px] font-bold uppercase tracking-wider text-zinc-500 mb-2 px-0.5">Saltos rápidos</span>
+        <div class="grid grid-cols-2 gap-1.5 text-[11px]">
+          <button onclick="demoJumpTo('train')" class="btn-press px-2.5 py-2 rounded-xl bg-[#1c1c21] border border-[#26262B] text-zinc-200 hover:border-zinc-500 text-left font-medium">Entrenar</button>
+          <button onclick="demoStartSpecific('bicicleta', 10, 1)" class="btn-press px-2.5 py-2 rounded-xl bg-[#1c1c21] border border-[#26262B] text-zinc-200 hover:border-zinc-500 text-left font-medium">Bici 10' N1</button>
+          <button onclick="demoStartSpecific('caminadora', 15, 3)" class="btn-press px-2.5 py-2 rounded-xl bg-[#1c1c21] border border-[#26262B] text-sky-300 hover:border-sky-400/60 text-left font-semibold">Camin. 15' N3</button>
+          <button onclick="demoStartSpecific('eliptica', 15, 3)" class="btn-press px-2.5 py-2 rounded-xl bg-[#1c1c21] border border-[#26262B] text-zinc-200 hover:border-zinc-500 text-left font-medium">Elíptica 15' N3</button>
+          <button onclick="demoJumpTo('post')" class="btn-press px-2.5 py-2 rounded-xl bg-[#1c1c21] border border-[#26262B] text-zinc-200 hover:border-zinc-500 text-left font-medium">Post-Entreno</button>
+          <button onclick="demoJumpTo('progress')" class="btn-press px-2.5 py-2 rounded-xl bg-[#1c1c21] border border-[#26262B] text-zinc-200 hover:border-zinc-500 text-left font-medium">Progreso</button>
+          <button onclick="demoJumpTo('learn')" class="btn-press px-2.5 py-2 rounded-xl bg-[#1c1c21] border border-[#26262B] text-zinc-200 hover:border-zinc-500 text-left font-medium">Aprender</button>
+          <button onclick="demoJumpTo('profile')" class="btn-press px-2.5 py-2 rounded-xl bg-[#1c1c21] border border-[#26262B] text-zinc-200 hover:border-zinc-500 text-left font-medium">Perfil</button>
+          <button onclick="demoJumpTo('achievements')" class="btn-press px-2.5 py-2 rounded-xl bg-amber-400/10 border border-amber-400/35 text-amber-300 hover:border-amber-400/70 text-left font-bold col-span-2">🏆 Ver 100 Logros</button>
+        </div>
+      </div>
+
+      <!-- Herramientas de inspección UX -->
+      <div class="flex flex-col gap-2 pt-1">
+        <button id="zonesToggleBtn" onclick="toggleZonesOverlay()" class="btn-press w-full py-2 px-3 rounded-xl bg-[#16161b] border border-[#26262B] text-zinc-300 hover:border-sky-400/50 text-xs font-bold flex items-center justify-between">
+          <span>Ver zonas UX (25% / 21%)</span>
+          <span id="zonesToggleDot" class="w-2.5 h-2.5 rounded-full bg-zinc-600"></span>
+        </button>
+        <button id="jumpEndBtn" onclick="jumpToEndWorkout()" class="btn-press hidden w-full py-2 px-3 rounded-xl bg-emerald-500/15 border border-emerald-400/40 text-emerald-300 text-xs font-extrabold">
+          ⏭ Saltar al final (Confeti + Share)
+        </button>
+      </div>
+    </aside>
+
+    <!-- MARCO DEL TELÉFONO ANDROID -->
+    <main id="phoneFrame" class="phone-frame">
+      <!-- Barra de estado simulada Android (solo en escritorio para realismo) -->
+      <div class="hidden lg:flex h-7 px-6 items-center justify-between text-[10.5px] font-semibold text-zinc-300 bg-black flex-shrink-0 relative select-none">
+        <span class="tabular-nums" id="statusClock">17:21</span>
+        <div class="w-2.5 h-2.5 rounded-full bg-[#141418] border border-[#2a2a32] absolute left-1/2 -translate-x-1/2"></div>
+        <div class="flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5 text-zinc-300" viewBox="0 0 24 24" fill="currentColor"><path d="M12 18c1.1 0 2 .9 2 2s-.9 2-2 2-2-.9-2-2 .9-2 2-2zm4.9-2.1l1.4-1.4C16.6 12.8 14.4 12 12 12s-4.6.8-6.3 2.5l1.4 1.4C8.4 14.6 10.1 14 12 14s3.6.6 4.9 1.9zm3.5-3.5l1.4-1.4C19.2 8.4 15.8 7 12 7S4.8 8.4 2.2 11l1.4 1.4C5.8 10.2 8.8 9 12 9s6.2 1.2 8.4 3.4z"/></svg>
+          <span class="inline-block w-4 h-2.5 border border-zinc-300 rounded-[2.5px] relative"><span class="absolute inset-[1.5px] right-[3px] bg-zinc-300 rounded-[1px]"></span></span>
+        </div>
+      </div>
+
+      <!-- BANNER SUTIL DE ANUNCIO (SOLO EN PLAN GRATIS Y FUERA DE PANTALLA ACTIVO) -->
+      <div id="adBannerSlot" class="hidden flex-shrink-0"></div>
+
+      <!-- VIEWPORT DINÁMICO DE PANTALLAS -->
+      <div id="appViewport" class="flex-1 min-h-0 overflow-y-auto no-scrollbar bg-black relative"></div>
+
+      <!-- BARRA DE NAVEGACIÓN INFERIOR (4 PESTAÑAS) -->
+      <nav id="bottomNav" class="flex-shrink-0 bg-[#09090c]/95 backdrop-blur border-t border-[#1e1e25] px-2 py-2 flex items-center justify-around z-20"></nav>
+
+      <!-- INDICADOR DE GESTOS ANDROID -->
+      <div class="hidden lg:flex h-4 items-center justify-center bg-black flex-shrink-0">
+        <div class="w-24 h-1 rounded-full bg-white/25"></div>
+      </div>
+
+      <!-- CONTENEDOR DE MODALES PROPIOS (NUNCA alert/confirm) -->
+      <div id="modalRoot" class="hidden absolute inset-0 z-40 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-4"></div>
+
+      <!-- LIENZO DE CONFETI Y SERPENTINAS (POST-ENTRENO) -->
+      <canvas id="confettiCanvas" class="confetti-layer"></canvas>
+
+      <!-- TOAST FLOTANTE -->
+      <div id="toastRoot" class="pointer-events-none absolute top-11 left-4 right-4 z-50 flex flex-col items-center gap-2"></div>
+    </main>
+  </div>
+
+<script>
+/* ============================================================================
+   1. CONFIGURACIÓN GLOBAL, MÁQUINAS Y NIVELES HIIT
+============================================================================ */
+const STORAGE_KEY = 'pulsohiit_demo_state_v4';
+
+const MACHINES = {
+  bicicleta: {
+    id: 'bicicleta',
+    name: 'Bicicleta',
+    subtitle: 'Bajo impacto · Pierna y cadencia',
+    tag: 'Cardio indoor',
+    accent: '#0EA5E9',
+    gradFrom: '#0c4a6e',
+    gradTo: '#09090c',
+    leftLabel: 'RPM',
+    rightLabel: 'Resistencia',
+    unitSuffix: '',
+    metBase: 8.0,
+    tip: 'Ajusta el asiento a la altura de tu cadera; controla las subidas combinando resistencia firme y cadencia constante.'
+  },
+  caminadora: {
+    id: 'caminadora',
+    name: 'Caminadora',
+    subtitle: 'Potencia total · Velocidad e inclinación',
+    tag: 'Alto gasto',
+    accent: '#FB923C',
+    gradFrom: '#7c2d12',
+    gradTo: '#09090c',
+    leftLabel: 'Vel. km/h',
+    rightLabel: 'Inclinación',
+    unitSuffix: '%',
+    metBase: 9.8,
+    tip: 'Mantén mirada al frente y zancada ligera. Un 2–4% de inclinación cuida rodillas y eleva el esfuerzo sin necesitar correr al límite.'
+  },
+  eliptica: {
+    id: 'eliptica',
+    name: 'Elíptica',
+    subtitle: 'Sin impacto · Cuerpo completo',
+    tag: 'Cuida rodillas',
+    accent: '#22C55E',
+    gradFrom: '#14532d',
+    gradTo: '#09090c',
+    leftLabel: 'RPM',
+    rightLabel: 'Resistencia',
+    unitSuffix: '',
+    metBase: 7.4,
+    tip: 'Apoya toda la planta del pie y jala activamente las manijas en cada pico para repartir la carga entre tren superior e inferior.'
+  }
+};
+
+// Cuadrícula simétrica 2×2 exacta (10', 15', 20', 25')
+const TIME_OPTIONS = [
+  { minutes: 10, tag: 'Rápido', desc: 'Ideal si tienes poco tiempo' },
+  { minutes: 15, tag: 'Equilibrado', desc: 'El punto dulce diario' },
+  { minutes: 20, tag: 'Quema intensa', desc: 'Reto metabólico sólido' },
+  { minutes: 25, tag: 'Resistencia', desc: 'Sesión completa avanzada' }
+];
+
+// Niveles 1 al 5 (texto oscuro obligatorio sobre Nivel 3 amarillo)
+const LEVELS = {
+  1: { num: 1, name: 'Suave',          color: '#0EA5E9', textColor: '#FFFFFF', workSec: 30, restSec: 60, ratio: '30s / 60s', lockedFree: false, mult: 0.78, phrase: '¡Gran primer paso! Constancia > perfección.' },
+  2: { num: 2, name: 'Moderado',       color: '#22C55E', textColor: '#FFFFFF', workSec: 40, restSec: 50, ratio: '40s / 50s', lockedFree: false, mult: 0.90, phrase: 'Motor encendido. Tu base crece cada día.' },
+  3: { num: 3, name: 'Moderado Alto',  color: '#FACC15', textColor: '#121212', workSec: 60, restSec: 40, ratio: '60s / 40s', lockedFree: false, mult: 1.00, phrase: 'Zona dorada dominada. ¡Puro ritmo!' },
+  4: { num: 4, name: 'Fuerte',         color: '#FB923C', textColor: '#121212', workSec: 60, restSec: 30, ratio: '60s / 30s', lockedFree: true,  mult: 1.14, phrase: 'Corazón de acero. Nivel avanzado desbloqueado.' },
+  5: { num: 5, name: 'Máximo',         color: '#F43F5E', textColor: '#FFFFFF', workSec: 45, restSec: 20, ratio: '45s / 20s', lockedFree: true,  mult: 1.28, phrase: 'Modo bestia desbloqueado. ¡Respect!' }
+};
+
+/* ============================================================================
+   2. ESTADO PERSISTENTE (localStorage)
+============================================================================ */
+function defaultState() {
+  const now = Date.now();
+  const day = 86400000;
+  return {
+    profile: {
+      username: 'invitado',
+      email: '',
+      age: 33,
+      machineScale: 10, // 10 (Estándar) | 20 (Spinning)
+      fitnessAdjust: 0, // -2 a +2 (auto-calibrado post-entreno)
+      isRegistered: false
+    },
+    plan: 'gratis', // 'gratis' | 'mensual' | 'full'
+    streak: 5,
+    healthAccepted: false,
+    dismissedAccountCard: false,
+    unlockedTempSession: false, // desbloqueo temporal por anuncio premiado
+    inviteCode: 'HIIT-8K2P',
+    friendClaimed: false,
+    weeklyMinutes: [15, 0, 20, 15, 25, 10, 0], // Lun..Dom
+    stats: {
+      sharesCount: 0,
+      sharedNetworks: [],
+      usedTemplates: [],
+      visitedLearnTabs: [],
+      calibrationCount: 0,
+      answeredEasy: false,
+      answeredHard: false,
+      confettiBursts: 0,
+      inviteCopied: false
+    },
+    unlockedIds: [],
+    history: [
+      { id: 'h1', date: new Date(now - day * 1).toISOString(), machine: 'bicicleta', minutes: 15, level: 3, kcal: 176, peakRes: '6–7', ageUsed: 33, blocksCount: 15 },
+      { id: 'h2', date: new Date(now - day * 2).toISOString(), machine: 'caminadora', minutes: 20, level: 2, kcal: 239, peakRes: '3–4%', ageUsed: 33, blocksCount: 22 },
+      { id: 'h3', date: new Date(now - day * 4).toISOString(), machine: 'eliptica', minutes: 10, level: 1, kcal: 92, peakRes: '3–4', ageUsed: 33, blocksCount: 11 }
+    ]
+  };
+}
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    const base = defaultState();
+    if (!raw) return base;
+    const parsed = JSON.parse(raw);
+    return {
+      ...base,
+      ...parsed,
+      profile: { ...base.profile, ...(parsed.profile || {}) },
+      stats: { ...base.stats, ...(parsed.stats || {}) },
+      weeklyMinutes: Array.isArray(parsed.weeklyMinutes) && parsed.weeklyMinutes.length === 7 ? parsed.weeklyMinutes : base.weeklyMinutes,
+      history: Array.isArray(parsed.history) ? parsed.history : base.history,
+      unlockedIds: Array.isArray(parsed.unlockedIds) ? parsed.unlockedIds : []
+    };
+  } catch (e) {
+    return defaultState();
+  }
+}
+
+let appState = loadState();
+
+function saveState() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+  } catch (e) {
+    // En entornos sin almacenamiento disponible continúa en memoria
+  }
+}
+
+/* ============================================================================
+   3. SISTEMA DE 100 LOGROS (CATÁLOGO EXACTO PARA RETENCIÓN UX/UI)
+============================================================================ */
+const ACH_CATS = {
+  inicio:   { label: 'Primeros', color: '#0EA5E9' },
+  rachas:   { label: 'Rachas',   color: '#FB923C' },
+  sesiones: { label: 'Sesiones', color: '#22C55E' },
+  volumen:  { label: 'Volumen',  color: '#FACC15' },
+  maquinas: { label: 'Máquinas', color: '#38BDF8' },
+  niveles:  { label: 'Niveles',  color: '#F43F5E' },
+  habitos:  { label: 'Hábitos',  color: '#A855F7' },
+  social:   { label: 'Social',   color: '#EC4899' },
+  secretos: { label: 'Secretos', color: '#EAB308' }
+};
+
+function computeAchMetrics() {
+  const hist = appState.history || [];
+  const totalSessions = hist.length;
+  const totalMinutes = hist.reduce((s, x) => s + (x.minutes || 0), 0);
+  const totalKcal = hist.reduce((s, x) => s + (x.kcal || 0), 0);
+
+  const byMachine = { bicicleta: 0, caminadora: 0, eliptica: 0 };
+  const byLevel = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+  const byTime = { 10: 0, 15: 0, 20: 0, 25: 0 };
+  let early8 = 0, morning10 = 0, night20 = 0, weekend = 0, monday = 0, long25n4 = 0, long25n5 = 0;
+
+  hist.forEach(item => {
+    if (byMachine[item.machine] !== undefined) byMachine[item.machine] += 1;
+    if (byLevel[item.level] !== undefined) byLevel[item.level] += 1;
+    if (byTime[item.minutes] !== undefined) byTime[item.minutes] += 1;
+    if (item.minutes >= 25 && item.level >= 4) long25n4 += 1;
+    if (item.minutes >= 25 && item.level >= 5) long25n5 += 1;
+    const d = new Date(item.date);
+    if (!isNaN(d.getTime())) {
+      const hr = d.getHours();
+      const wd = d.getDay();
+      if (hr < 8) early8 += 1;
+      if (hr < 10) morning10 += 1;
+      if (hr >= 20) night20 += 1;
+      if (wd === 0 || wd === 6) weekend += 1;
+      if (wd === 1) monday += 1;
+    }
+  });
+
+  const machinesUsed = Object.values(byMachine).filter(c => c > 0).length;
+  const machines5 = Object.values(byMachine).filter(c => c >= 5).length;
+  const machines10 = Object.values(byMachine).filter(c => c >= 10).length;
+  const levelsDistinct = Object.values(byLevel).filter(c => c > 0).length;
+  const timesDistinct = Object.values(byTime).filter(c => c > 0).length;
+  const weekMin = (appState.weeklyMinutes || []).reduce((a, b) => a + b, 0);
+  const weekDays = (appState.weeklyMinutes || []).filter(m => m > 0).length;
+  const st = appState.stats || {};
+
+  return {
+    totalSessions, totalMinutes, totalKcal, byMachine, byLevel, byTime,
+    machinesUsed, machines5, machines10, levelsDistinct, timesDistinct,
+    early8, morning10, night20, weekend, monday, long25n4, long25n5,
+    weekMin, weekDays, streak: appState.streak || 0,
+    sharesCount: st.sharesCount || 0,
+    sharedNetworks: st.sharedNetworks || [],
+    usedTemplates: st.usedTemplates || [],
+    visitedLearnTabs: st.visitedLearnTabs || [],
+    calibrationCount: st.calibrationCount || 0,
+    answeredEasy: !!st.answeredEasy,
+    answeredHard: !!st.answeredHard,
+    confettiBursts: st.confettiBursts || 0,
+    inviteCopied: !!st.inviteCopied
+  };
+}
+
+const ACHIEVEMENTS_100 = [
+  // 1. Primeros Pasos (10)
+  { id: 'first_step',      cat: 'inicio',   icon: '🚀', title: 'Primer Pulso',         desc: 'Completa tu primera sesión HIIT',              eval: m => [m.totalSessions, 1] },
+  { id: 'hiit_10',         cat: 'inicio',   icon: '⚡', title: 'Exprés al 100',        desc: 'Completa una rutina de 10 minutos',            eval: m => [m.byTime[10], 1] },
+  { id: 'hiit_15',         cat: 'inicio',   icon: '⏱️', title: 'Punto Dulce',          desc: 'Completa una rutina de 15 minutos',            eval: m => [m.byTime[15], 1] },
+  { id: 'hiit_20',         cat: 'inicio',   icon: '🔥', title: 'Motor Encendido',      desc: 'Completa una rutina de 20 minutos',            eval: m => [m.byTime[20], 1] },
+  { id: 'hiit_25',         cat: 'inicio',   icon: '🏁', title: 'Sin Límites 25\'',     desc: 'Completa una rutina de 25 minutos',            eval: m => [m.byTime[25], 1] },
+  { id: 'account_created', cat: 'inicio',   icon: '👤', title: 'Identidad Propia',     desc: 'Crea tu cuenta con @usuario y correo',         eval: () => [appState.profile.isRegistered ? 1 : 0, 1] },
+  { id: 'age_calibrated',  cat: 'inicio',   icon: '🎯', title: 'Calibración Base',     desc: 'Guarda tu perfil con tu edad real',            eval: () => [appState.profile.age ? 1 : 0, 1] },
+  { id: 'first_feedback',  cat: 'inicio',   icon: '🎚️', title: 'Voz del Cuerpo',       desc: 'Califica la resistencia post-entreno',         eval: m => [m.calibrationCount, 1] },
+  { id: 'first_share',     cat: 'inicio',   icon: '📲', title: '¡A Presumir!',         desc: 'Comparte tu primer resultado en redes',        eval: m => [m.sharesCount, 1] },
+  { id: 'first_learn',     cat: 'inicio',   icon: '📖', title: 'Mente Activa',         desc: 'Visita la sección Aprende HIIT',               eval: m => [m.visitedLearnTabs.length, 1] },
+  // 2. Rachas de Fuego (12)
+  { id: 'streak_2',   cat: 'rachas', icon: '✨', title: 'Doble Impacto',       desc: 'Mantén una racha de 2 días',   eval: m => [m.streak, 2] },
+  { id: 'streak_3',   cat: 'rachas', icon: '🔥', title: 'En Ritmo',            desc: 'Mantén una racha de 3 días',   eval: m => [m.streak, 3] },
+  { id: 'streak_5',   cat: 'rachas', icon: '🔥', title: 'Cinco al Hilo',       desc: 'Mantén una racha de 5 días',   eval: m => [m.streak, 5] },
+  { id: 'streak_7',   cat: 'rachas', icon: '🛡️', title: 'Semana de Acero',     desc: 'Mantén una racha de 7 días',   eval: m => [m.streak, 7] },
+  { id: 'streak_10',  cat: 'rachas', icon: '⚡', title: 'Década Imparable',    desc: 'Mantén una racha de 10 días',  eval: m => [m.streak, 10] },
+  { id: 'streak_14',  cat: 'rachas', icon: '💥', title: 'Dos Semanas ON',      desc: 'Mantén una racha de 14 días',  eval: m => [m.streak, 14] },
+  { id: 'streak_21',  cat: 'rachas', icon: '🧠', title: 'Hábito Forjado',      desc: 'Mantén una racha de 21 días',  eval: m => [m.streak, 21] },
+  { id: 'streak_30',  cat: 'rachas', icon: '🏆', title: 'Mes de Fuego',        desc: 'Mantén una racha de 30 días',  eval: m => [m.streak, 30] },
+  { id: 'streak_45',  cat: 'rachas', icon: '💎', title: 'Disciplina Pura',     desc: 'Mantén una racha de 45 días',  eval: m => [m.streak, 45] },
+  { id: 'streak_60',  cat: 'rachas', icon: '👑', title: 'Dos Meses Pro',       desc: 'Mantén una racha de 60 días',  eval: m => [m.streak, 60] },
+  { id: 'streak_90',  cat: 'rachas', icon: '🌟', title: 'Trimestre Élite',     desc: 'Mantén una racha de 90 días',  eval: m => [m.streak, 90] },
+  { id: 'streak_100', cat: 'rachas', icon: '🌋', title: 'Centenario de Fuego', desc: 'Mantén una racha de 100 días', eval: m => [m.streak, 100] },
+  // 3. Constancia y Sesiones (14)
+  { id: 'sess_3',   cat: 'sesiones', icon: '🥉', title: 'Calentando Motores', desc: 'Completa 3 sesiones HIIT',   eval: m => [m.totalSessions, 3] },
+  { id: 'sess_5',   cat: 'sesiones', icon: '🎯', title: 'Cinco Rounds',       desc: 'Completa 5 sesiones HIIT',   eval: m => [m.totalSessions, 5] },
+  { id: 'sess_10',  cat: 'sesiones', icon: '🔟', title: 'Doble Dígito',       desc: 'Completa 10 sesiones HIIT',  eval: m => [m.totalSessions, 10] },
+  { id: 'sess_15',  cat: 'sesiones', icon: '📈', title: 'Constancia Real',    desc: 'Completa 15 sesiones HIIT',  eval: m => [m.totalSessions, 15] },
+  { id: 'sess_20',  cat: 'sesiones', icon: '🥊', title: 'Veinte Batallas',    desc: 'Completa 20 sesiones HIIT',  eval: m => [m.totalSessions, 20] },
+  { id: 'sess_25',  cat: 'sesiones', icon: '🥈', title: 'Cuarto de Ciento',   desc: 'Completa 25 sesiones HIIT',  eval: m => [m.totalSessions, 25] },
+  { id: 'sess_30',  cat: 'sesiones', icon: '📅', title: 'Club de los 30',     desc: 'Completa 30 sesiones HIIT',  eval: m => [m.totalSessions, 30] },
+  { id: 'sess_40',  cat: 'sesiones', icon: '⚙️', title: 'Cuarentena Activa',  desc: 'Completa 40 sesiones HIIT',  eval: m => [m.totalSessions, 40] },
+  { id: 'sess_50',  cat: 'sesiones', icon: '🥇', title: 'Medio Centenar',     desc: 'Completa 50 sesiones HIIT',  eval: m => [m.totalSessions, 50] },
+  { id: 'sess_75',  cat: 'sesiones', icon: '🎖️', title: 'Veterano HIIT',      desc: 'Completa 75 sesiones HIIT',  eval: m => [m.totalSessions, 75] },
+  { id: 'sess_100', cat: 'sesiones', icon: '💯', title: 'Centurión Pulso',    desc: 'Completa 100 sesiones HIIT', eval: m => [m.totalSessions, 100] },
+  { id: 'sess_150', cat: 'sesiones', icon: '🦾', title: 'Atleta Incansable',  desc: 'Completa 150 sesiones HIIT', eval: m => [m.totalSessions, 150] },
+  { id: 'sess_200', cat: 'sesiones', icon: '🏛️', title: 'Bicentenario',       desc: 'Completa 200 sesiones HIIT', eval: m => [m.totalSessions, 200] },
+  { id: 'sess_365', cat: 'sesiones', icon: '🌌', title: 'Un Año de Energía',  desc: 'Completa 365 sesiones HIIT', eval: m => [m.totalSessions, 365] },
+  // 4. Minutos y Calorías (14)
+  { id: 'min_30',     cat: 'volumen', icon: '⌛', title: 'Media Hora Ganada',     desc: 'Acumula 30 minutos HIIT',     eval: m => [m.totalMinutes, 30] },
+  { id: 'min_60',     cat: 'volumen', icon: '🕐', title: 'Primera Hora',          desc: 'Acumula 60 minutos HIIT',     eval: m => [m.totalMinutes, 60] },
+  { id: 'min_120',    cat: 'volumen', icon: '🕑', title: 'Dos Horas Reales',      desc: 'Acumula 120 minutos HIIT',    eval: m => [m.totalMinutes, 120] },
+  { id: 'min_250',    cat: 'volumen', icon: '📊', title: 'Fondo Creciente',       desc: 'Acumula 250 minutos HIIT',    eval: m => [m.totalMinutes, 250] },
+  { id: 'min_500',    cat: 'volumen', icon: '🔋', title: 'Quinientos al Saco',    desc: 'Acumula 500 minutos HIIT',    eval: m => [m.totalMinutes, 500] },
+  { id: 'min_1000',   cat: 'volumen', icon: '⏱️', title: 'Club Mil Minutos',      desc: 'Acumula 1,000 minutos HIIT',  eval: m => [m.totalMinutes, 1000] },
+  { id: 'min_2000',   cat: 'volumen', icon: '🔩', title: 'Reloj de Acero',        desc: 'Acumula 2,000 minutos HIIT',  eval: m => [m.totalMinutes, 2000] },
+  { id: 'min_5000',   cat: 'volumen', icon: '👑', title: 'Leyenda del Crono',     desc: 'Acumula 5,000 minutos HIIT',  eval: m => [m.totalMinutes, 5000] },
+  { id: 'kcal_500',   cat: 'volumen', icon: '🔆', title: 'Primera Chispa',        desc: 'Quema 500 kcal estimadas',    eval: m => [m.totalKcal, 500] },
+  { id: 'kcal_1500',  cat: 'volumen', icon: '🔥', title: 'Horno Encendido',       desc: 'Quema 1,500 kcal estimadas',  eval: m => [m.totalKcal, 1500] },
+  { id: 'kcal_3500',  cat: 'volumen', icon: '⚡', title: 'Motor de Alto Octano',  desc: 'Quema 3,500 kcal estimadas',  eval: m => [m.totalKcal, 3500] },
+  { id: 'kcal_7000',  cat: 'volumen', icon: '☢️', title: 'Reactor Activo',        desc: 'Quema 7,000 kcal estimadas',  eval: m => [m.totalKcal, 7000] },
+  { id: 'kcal_15000', cat: 'volumen', icon: '☄️', title: 'Quince Mil Razones',    desc: 'Quema 15,000 kcal estimadas', eval: m => [m.totalKcal, 15000] },
+  { id: 'kcal_30000', cat: 'volumen', icon: '🌋', title: 'Volcán en Marcha',      desc: 'Quema 30,000 kcal estimadas', eval: m => [m.totalKcal, 30000] },
+  // 5. Dominio por Máquina (12)
+  { id: 'bike_1',         cat: 'maquinas', icon: '🚴', title: 'Primer Pedalazo',     desc: '1 sesión en Bicicleta',             eval: m => [m.byMachine.bicicleta, 1] },
+  { id: 'bike_5',         cat: 'maquinas', icon: '🚴', title: 'Ciclista Urbano',     desc: '5 sesiones en Bicicleta',           eval: m => [m.byMachine.bicicleta, 5] },
+  { id: 'bike_15',        cat: 'maquinas', icon: '⚙️', title: 'Rey de la Cadencia',  desc: '15 sesiones en Bicicleta',          eval: m => [m.byMachine.bicicleta, 15] },
+  { id: 'tread_1',        cat: 'maquinas', icon: '🏃', title: 'Primer Sprint',       desc: '1 sesión en Caminadora',            eval: m => [m.byMachine.caminadora, 1] },
+  { id: 'tread_5',        cat: 'maquinas', icon: '🏃', title: 'Paso Firme',          desc: '5 sesiones en Caminadora',          eval: m => [m.byMachine.caminadora, 5] },
+  { id: 'tread_15',       cat: 'maquinas', icon: '👟', title: 'Corredor de Asfalto', desc: '15 sesiones en Caminadora',         eval: m => [m.byMachine.caminadora, 15] },
+  { id: 'ellip_1',        cat: 'maquinas', icon: '〰️', title: 'Zancada Fluida',      desc: '1 sesión en Elíptica',              eval: m => [m.byMachine.eliptica, 1] },
+  { id: 'ellip_5',        cat: 'maquinas', icon: '🌀', title: 'Fluidez Total',       desc: '5 sesiones en Elíptica',            eval: m => [m.byMachine.eliptica, 5] },
+  { id: 'ellip_15',       cat: 'maquinas', icon: '🌿', title: 'Maestro Sin Impacto', desc: '15 sesiones en Elíptica',           eval: m => [m.byMachine.eliptica, 15] },
+  { id: 'all_machines',   cat: 'maquinas', icon: '🥇', title: 'Triatleta Indoor',    desc: 'Entrena en las 3 máquinas',         eval: m => [m.machinesUsed, 3] },
+  { id: 'machine_duo',    cat: 'maquinas', icon: '🔀', title: 'Dúo Dinámico',        desc: '5+ sesiones en 2 máquinas',         eval: m => [m.machines5, 2] },
+  { id: 'machine_master', cat: 'maquinas', icon: '🔱', title: 'Trinidad Perfecta',   desc: '10+ sesiones en cada máquina',      eval: m => [m.machines10, 3] },
+  // 6. Maestría de Niveles y Tiempos (14)
+  { id: 'lvl_1',      cat: 'niveles', icon: '🔵', title: 'Base Azul',             desc: 'Completa una sesión Nivel 1',          eval: m => [m.byLevel[1], 1] },
+  { id: 'lvl_2',      cat: 'niveles', icon: '🟢', title: 'Motor Verde',           desc: 'Completa una sesión Nivel 2',          eval: m => [m.byLevel[2], 1] },
+  { id: 'lvl_3',      cat: 'niveles', icon: '🟡', title: 'Pulso Amarillo',        desc: 'Completa una sesión Nivel 3',          eval: m => [m.byLevel[3], 1] },
+  { id: 'lvl_4',      cat: 'niveles', icon: '🟠', title: 'Zona Naranja',          desc: 'Completa una sesión Nivel 4',          eval: m => [m.byLevel[4], 1] },
+  { id: 'lvl_5',      cat: 'niveles', icon: '🔴', title: 'Modo Bestia Rojo',      desc: 'Completa una sesión Nivel 5',          eval: m => [m.byLevel[5], 1] },
+  { id: 'lvl_all_5',  cat: 'niveles', icon: '🌈', title: 'Escalera Completa',     desc: 'Completa al menos 1 sesión de N1 a N5', eval: m => [m.levelsDistinct, 5] },
+  { id: 'all_times',  cat: 'niveles', icon: '🕰️', title: 'Señor del Tiempo',      desc: 'Completa 10\', 15\', 20\' y 25\'',     eval: m => [m.timesDistinct, 4] },
+  { id: 'n3_5',       cat: 'niveles', icon: '⭐', title: 'Especialista N3',       desc: '5 sesiones en Nivel 3',                eval: m => [m.byLevel[3], 5] },
+  { id: 'n4_3',       cat: 'niveles', icon: '⚔️', title: 'Gladiador Naranja',     desc: '3 sesiones en Nivel 4',                eval: m => [m.byLevel[4], 3] },
+  { id: 'n5_3',       cat: 'niveles', icon: '🦅', title: 'Élite Escarlata',       desc: '3 sesiones en Nivel 5',                eval: m => [m.byLevel[5], 3] },
+  { id: 'n5_10',      cat: 'niveles', icon: '🐉', title: 'Inmortal del Sprint',   desc: '10 sesiones en Nivel 5',               eval: m => [m.byLevel[5], 10] },
+  { id: 'long_25_3',  cat: 'niveles', icon: '⛰️', title: 'Resistencia de Hierro', desc: '3 sesiones de 25 minutos',             eval: m => [m.byTime[25], 3] },
+  { id: 'long_25_n4', cat: 'niveles', icon: '🧗', title: 'Maratonista HIIT',      desc: '25 min en Nivel 4 o 5',                eval: m => [m.long25n4, 1] },
+  { id: 'long_25_n5', cat: 'niveles', icon: '👑', title: 'Jefe Final',            desc: '25 min en Nivel 5',                    eval: m => [m.long25n5, 1] },
+  // 7. Hábitos y Horarios (8)
+  { id: 'early_bird',      cat: 'habitos', icon: '🌅', title: 'Club de las 7 AM',  desc: 'Entrena antes de las 8:00',             eval: m => [m.early8, 1] },
+  { id: 'morning_3',       cat: 'habitos', icon: '☀️', title: 'Madrugador Fijo',   desc: '3 sesiones antes de las 10:00',         eval: m => [m.morning10, 3] },
+  { id: 'night_owl',       cat: 'habitos', icon: '🌙', title: 'Guerrero Nocturno', desc: 'Entrena después de las 20:00',          eval: m => [m.night20, 1] },
+  { id: 'weekend_warrior', cat: 'habitos', icon: '🏖️', title: 'Finde Activo',      desc: 'Entrena en sábado o domingo',           eval: m => [m.weekend, 1] },
+  { id: 'monday_hero',     cat: 'habitos', icon: '💼', title: 'Lunes Sin Excusas', desc: 'Completa una sesión en lunes',          eval: m => [m.monday, 1] },
+  { id: 'week_60',         cat: 'habitos', icon: '📆', title: 'Hora Semanal',      desc: 'Suma 60+ min esta semana',              eval: m => [m.weekMin, 60] },
+  { id: 'week_100',        cat: 'habitos', icon: '🚀', title: 'Semana Explosiva',  desc: 'Suma 100+ min esta semana',             eval: m => [m.weekMin, 100] },
+  { id: 'week_5days',      cat: 'habitos', icon: '✅', title: '5 Días Activo',     desc: 'Entrena 5 días distintos en la semana', eval: m => [m.weekDays, 5] },
+  // 8. Social, Comunidad y Saber (10)
+  { id: 'share_ig',      cat: 'social', icon: '📸', title: 'Estrella de Stories',  desc: 'Comparte en Instagram',                   eval: m => [m.sharedNetworks.includes('Instagram') ? 1 : 0, 1] },
+  { id: 'share_wa',      cat: 'social', icon: '💬', title: 'Estado Motivador',     desc: 'Comparte en WhatsApp',                    eval: m => [m.sharedNetworks.includes('WhatsApp') ? 1 : 0, 1] },
+  { id: 'share_5',       cat: 'social', icon: '📣', title: 'Embajador Pulso',      desc: 'Comparte 5 resultados en redes',          eval: m => [m.sharesCount, 5] },
+  { id: 'tpl_ticket',    cat: 'social', icon: '🧾', title: 'Ticket del Esfuerzo',  desc: 'Prueba la plantilla Ticket post-entreno', eval: m => [m.usedTemplates.includes('ticket') ? 1 : 0, 1] },
+  { id: 'tpl_fire',      cat: 'social', icon: '🔥', title: 'Perfil en Llamas',     desc: 'Prueba la plantilla Fuego post-entreno',  eval: m => [m.usedTemplates.includes('fire') ? 1 : 0, 1] },
+  { id: 'tpl_medal',     cat: 'social', icon: '🏅', title: 'Coleccionista Visual', desc: 'Prueba la plantilla Medalla o Póster',    eval: m => [(m.usedTemplates.includes('medal') || m.usedTemplates.includes('poster')) ? 1 : 0, 1] },
+  { id: 'learn_what',    cat: 'social', icon: '🔬', title: 'Ciencia del Pulso',    desc: 'Explora Aprende → ¿Qué es?',              eval: m => [m.visitedLearnTabs.includes('what') ? 1 : 0, 1] },
+  { id: 'learn_origins', cat: 'social', icon: '📜', title: 'Historiador HIIT',     desc: 'Lee Aprende → Orígenes',                  eval: m => [m.visitedLearnTabs.includes('origins') ? 1 : 0, 1] },
+  { id: 'learn_all',     cat: 'social', icon: '🎓', title: 'Erudito del Cardio',   desc: 'Visita las 4 pestañas de Aprende',        eval: m => [m.visitedLearnTabs.length, 4] },
+  { id: 'friend_share',  cat: 'social', icon: '🤝', title: 'Dúo Full',             desc: 'Activa Full o comparte/canjea un pase',   eval: m => [(appState.plan === 'full' || appState.friendClaimed || m.inviteCopied) ? 1 : 0, 1] },
+  // 9. Mentales y Secretos (6)
+  { id: 'calib_3',      cat: 'secretos', icon: '🎛️', title: 'Sintonía Fina',       desc: 'Califica la resistencia 3 veces',      eval: m => [m.calibrationCount, 3] },
+  { id: 'calib_up',     cat: 'secretos', icon: '📈', title: 'Pido Más Reto',       desc: 'Responde "Fácil" para subir tu nivel', eval: m => [m.answeredEasy ? 1 : 0, 1] },
+  { id: 'calib_down',   cat: 'secretos', icon: '🧘', title: 'Inteligencia Física', desc: 'Responde "Muy pesada" para cuidarte',  eval: m => [m.answeredHard ? 1 : 0, 1] },
+  { id: 'scale_20',     cat: 'secretos', icon: '🎡', title: 'Modo Spinning',       desc: 'Configura tu consola en escala 0–20',  eval: () => [appState.profile.machineScale === 20 ? 1 : 0, 1] },
+  { id: 'confetti_fan', cat: 'secretos', icon: '🎉', title: 'Alma de Fiesta',      desc: 'Dispara 3 celebraciones de confeti',   eval: m => [m.confettiBursts, 3] },
+  { id: 'pulso_legend', cat: 'secretos', icon: '💎', title: 'Espíritu PulsoHIIT',  desc: 'Desbloquea 50 logros o más',           eval: () => [getUnlockedAchievementsCountNoMeta(), 50] }
+];
+
+function evaluateAchievement(a, metrics) {
+  const [curRaw, target] = a.eval(metrics);
+  const cur = Math.min(target, Math.max(0, Math.round(curRaw || 0)));
+  const pct = target > 0 ? Math.min(100, Math.round((cur / target) * 100)) : 0;
+  return { ...a, cur, target, pct, unlocked: cur >= target };
+}
+
+function getUnlockedAchievementsCountNoMeta() {
+  const metrics = computeAchMetrics();
+  return ACHIEVEMENTS_100.filter(a => a.id !== 'pulso_legend' && a.eval(metrics)[0] >= a.eval(metrics)[1]).length;
+}
+
+function getAllEvaluatedAchievements() {
+  const metrics = computeAchMetrics();
+  const firstPass = ACHIEVEMENTS_100.map(a => a.id === 'pulso_legend'
+    ? { ...a, cur: 0, target: 50, pct: 0, unlocked: false }
+    : evaluateAchievement(a, metrics));
+  const unlockedCount = firstPass.filter(x => x.unlocked).length;
+  return firstPass.map(item => {
+    if (item.id !== 'pulso_legend') return item;
+    const cur = Math.min(50, unlockedCount);
+    return { ...item, cur, target: 50, pct: Math.round((cur / 50) * 100), unlocked: cur >= 50 };
+  });
+}
+
+function syncUnlockedAchievements(silent = false) {
+  const prev = new Set(appState.unlockedIds || []);
+  const all = getAllEvaluatedAchievements();
+  const newlyUnlocked = [];
+  all.forEach(item => {
+    if (item.unlocked && !prev.has(item.id)) {
+      prev.add(item.id);
+      newlyUnlocked.push(item);
+    }
+  });
+  appState.unlockedIds = Array.from(prev);
+  saveState();
+  if (!silent && newlyUnlocked.length > 0 && currentScreen !== 'post') {
+    showToast(`🏆 Logro desbloqueado: ${newlyUnlocked[0].title}`, 'success');
+  }
+  return newlyUnlocked;
+}
+
+/* ============================================================================
+   4. FÓRMULAS FISIOLÓGICAS Y ADAPTACIÓN POR EDAD (TRANSPARENTE)
+============================================================================ */
+// Fórmula de Tanaka para FCmáx estimada (usada como dato educativo en Aprende)
+function getTanakaMaxHR(age) {
+  const a = Math.max(18, Math.min(85, Number(age) || 33));
+  return Math.round(208 - 0.7 * a);
+}
+
+// Estimación calórica aproximada según máquina, duración y nivel
+function estimateKcal(machineId, minutes, levelNum) {
+  const m = MACHINES[machineId] || MACHINES.bicicleta;
+  const lvl = LEVELS[levelNum] || LEVELS[3];
+  const age = Number(appState.profile.age) || 33;
+  const ageFactor = Math.max(0.84, Math.min(1.06, 1.0 - (age - 30) * 0.003));
+  return Math.round((m.metBase * lvl.mult * 72 * (minutes / 60)) * ageFactor);
+}
+
+// Adapta resistencia/inclinación y RPM/velocidad a edad, escala de máquina y calibración automática
+function getAdaptedMetrics(machineId, levelNum, phaseType) {
+  const m = MACHINES[machineId] || MACHINES.bicicleta;
+  const age = Math.max(18, Math.min(80, Number(appState.profile.age) || 33));
+  const scale = appState.profile.machineScale === 20 ? 20 : 10;
+  const adj = Math.max(-2, Math.min(2, Number(appState.profile.fitnessAdjust) || 0));
+  const lvlIdx = Math.max(0, Math.min(4, (Number(levelNum) || 3) - 1));
+
+  // Modificador suave por edad (alrededor de 33 años = neutro)
+  const ageMod = Math.max(-1.6, Math.min(0.8, (33 - age) * 0.04));
+
+  if (machineId === 'caminadora') {
+    const baseSpeedWork = [7.6, 8.8, 10.0, 11.2, 12.6][lvlIdx];
+    const baseIncWork   = [1.5, 2.5, 4.0,  5.5,  7.0][lvlIdx];
+    let spLow = 4.6, spHigh = 5.6, incLow = 0, incHigh = 1;
+
+    if (phaseType === 'warmup') {
+      spLow = 5.0 + ageMod * 0.3 + adj * 0.3;
+      spHigh = spLow + 1.0;
+      incLow = 0; incHigh = 1;
+    } else if (phaseType === 'work') {
+      spLow = baseSpeedWork + ageMod * 0.65 + adj * 0.5 - 0.5;
+      spHigh = spLow + 1.2;
+      incLow = Math.max(0, Math.round(baseIncWork + ageMod * 0.5 + adj * 1 - 0.8));
+      incHigh = Math.min(12, incLow + (lvlIdx >= 2 ? 2 : 1));
+    } else if (phaseType === 'rest') {
+      spLow = 4.8 + ageMod * 0.25 + adj * 0.25;
+      spHigh = spLow + 1.0;
+      incLow = 0; incHigh = 1;
+    } else {
+      spLow = 4.0 + ageMod * 0.2;
+      spHigh = spLow + 0.9;
+      incLow = 0; incHigh = 0;
+    }
+
+    spLow = Math.max(3.5, Math.min(16.0, spLow));
+    spHigh = Math.max(spLow + 0.6, Math.min(18.0, spHigh));
+
+    return {
+      leftLabel: m.leftLabel,
+      leftVal: `${spLow.toFixed(1)}–${spHigh.toFixed(1)}`,
+      rightLabel: m.rightLabel,
+      rightVal: incLow === incHigh ? `${incLow}%` : `${incLow}–${incHigh}%`
+    };
+  }
+
+  // Bicicleta y Elíptica comparten lógica de resistencia (0–10 o 0–20) y RPM reales
+  const baseResTable = {
+    warmup:   [1.5, 2.0, 2.5, 3.0, 3.2],
+    work:     [3.4, 4.6, 6.2, 7.4, 8.5],
+    rest:     [1.5, 2.0, 2.5, 3.0, 3.2],
+    cooldown: [1.0, 1.4, 1.6, 2.0, 2.2]
+  };
+  const rCenter10 = (baseResTable[phaseType] || baseResTable.work)[lvlIdx] + ageMod * 0.75 + adj * 0.85;
+  let rLow10 = Math.max(1, Math.min(9, Math.round(rCenter10 - 0.5)));
+  let rHigh10 = Math.max(rLow10 + 1, Math.min(10, rLow10 + 1));
+  if (rCenter10 >= 9.2) { rLow10 = 9; rHigh10 = 10; }
+
+  const rLow = scale === 20 ? Math.max(1, rLow10 * 2 - 1) : rLow10;
+  const rHigh = scale === 20 ? Math.min(20, rHigh10 * 2) : rHigh10;
+
+  // RPM calibradas al mercado mexicano (bicicleta ~50–105, elíptica ~40–72)
+  let rpmLow = 55, rpmHigh = 65;
+  if (machineId === 'bicicleta') {
+    const workBase = [74, 82, 88, 94, 100][lvlIdx];
+    if (phaseType === 'warmup') { rpmLow = 58 + adj * 2; rpmHigh = rpmLow + 10; }
+    else if (phaseType === 'work') { rpmLow = workBase + Math.round(ageMod * 3) + adj * 4 - 4; rpmHigh = rpmLow + 10; }
+    else if (phaseType === 'rest') { rpmLow = 56 + adj * 2; rpmHigh = rpmLow + 10; }
+    else { rpmLow = 48; rpmHigh = 58; }
+    rpmLow = Math.max(40, Math.min(115, Math.round(rpmLow)));
+    rpmHigh = Math.max(rpmLow + 8, Math.min(125, Math.round(rpmHigh)));
+  } else {
+    // Elíptica homologada a RPM (1 vuelta = 2 zancadas)
+    const workBase = [54, 58, 62, 66, 70][lvlIdx];
+    if (phaseType === 'warmup') { rpmLow = 44 + adj * 1; rpmHigh = rpmLow + 8; }
+    else if (phaseType === 'work') { rpmLow = workBase + Math.round(ageMod * 2) + adj * 2 - 2; rpmHigh = rpmLow + 8; }
+    else if (phaseType === 'rest') { rpmLow = 44 + adj * 1; rpmHigh = rpmLow + 8; }
+    else { rpmLow = 38; rpmHigh = 46; }
+    rpmLow = Math.max(32, Math.min(78, Math.round(rpmLow)));
+    rpmHigh = Math.max(rpmLow + 6, Math.min(86, Math.round(rpmHigh)));
+  }
+
+  return {
+    leftLabel: 'RPM',
+    leftVal: `${rpmLow}–${rpmHigh}`,
+    rightLabel: 'Resistencia',
+    rightVal: `${rLow}–${rHigh}`
+  };
+}
+
+/* ============================================================================
+   5. GENERADOR DE BLOQUES HIIT (CURVA CROMÁTICA MOCKUP COCKPIT)
+   Azul (#0EA5E9) → Verde (#22C55E) → Amarillo (#FACC15) → Naranja (#FB923C) → Rojo (#F43F5E)
+============================================================================ */
+function buildWorkoutBlocks(machineId, totalMinutes, levelNum) {
+  const lvl = LEVELS[levelNum] || LEVELS[3];
+  const totalSec = totalMinutes * 60;
+
+  const warmupSec = Math.min(120, Math.round(totalSec * 0.133));
+  const cooldownSec = Math.min(120, Math.round(totalSec * 0.133));
+  const mainSec = Math.max(120, totalSec - warmupSec - cooldownSec);
+
+  const cycleSec = lvl.workSec + lvl.restSec;
+  const intervalsCount = Math.max(3, Math.floor(mainSec / cycleSec));
+
+  // Perfil icónico de 7 intervalos (15 bloques exactos en 15' Nivel 3)
+  const mockup7WorkHeights = [76, 82, 92, 88, 96, 86, 100];
+  const mockup7WorkColors  = ['#FACC15', '#FACC15', '#FACC15', '#FB923C', '#FB923C', '#FACC15', '#F43F5E'];
+
+  const blocks = [];
+  blocks.push({
+    type: 'warmup',
+    name: 'Calentamiento',
+    duration: warmupSec,
+    color: '#0EA5E9',
+    heightPct: 30
+  });
+
+  for (let i = 1; i <= intervalsCount; i++) {
+    const isFinal = i === intervalsCount;
+    let workColor = '#FACC15';
+    let workHeight = 80;
+
+    if (intervalsCount === 7) {
+      workColor = mockup7WorkColors[i - 1];
+      workHeight = mockup7WorkHeights[i - 1];
+    } else if (isFinal) {
+      workColor = '#F43F5E'; // Sprint final siempre en rojo al 100%
+      workHeight = 100;
+    } else {
+      const p = i / intervalsCount;
+      if (p < 0.45) {
+        workColor = '#FACC15';
+        workHeight = i % 2 === 0 ? 82 : 76;
+      } else if (p < 0.78) {
+        workColor = '#FB923C';
+        workHeight = i % 2 === 0 ? 96 : 88;
+      } else {
+        workColor = '#FACC15';
+        workHeight = 86;
+      }
+    }
+
+    const workLabel = isFinal ? 'Sprint final' : (workColor === '#FB923C' || i % 3 === 0 ? `Sprint ${i}` : `Esfuerzo ${i}`);
+    blocks.push({
+      type: 'work',
+      name: workLabel,
+      duration: lvl.workSec,
+      color: workColor,
+      heightPct: workHeight
+    });
+
+    if (i < intervalsCount) {
+      const isLastRest = i === intervalsCount - 1;
+      blocks.push({
+        type: 'rest',
+        name: 'Recuperación',
+        duration: lvl.restSec,
+        color: isLastRest ? '#0EA5E9' : '#22C55E',
+        heightPct: isLastRest ? 36 : (i % 2 === 0 ? 40 : 38)
+      });
+    }
+  }
+
+  blocks.push({
+    type: 'cooldown',
+    name: 'Enfriamiento',
+    duration: cooldownSec,
+    color: '#0EA5E9',
+    heightPct: 24
+  });
+
+  // Calcular duración total real exacta de la lista de bloques
+  const exactTotalSec = blocks.reduce((acc, b) => acc + b.duration, 0);
+  return { blocks, intervalsCount, exactTotalSec };
+}
+
+/* ============================================================================
+   6. AUDIO WEB API (PITIDOS 3-2-1, CAMBIO DE BLOQUE Y FANFARRIA)
+============================================================================ */
+let audioCtx = null;
+let soundEnabled = true;
+
+function ensureAudio() {
+  try {
+    if (!audioCtx && (window.AudioContext || window.webkitAudioContext)) {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new Ctx();
+    }
+    if (audioCtx && audioCtx.state === 'suspended') {
+      audioCtx.resume().catch(() => {});
+    }
+  } catch (e) {
+    // Silencioso si el navegador bloquea audio automático
+  }
+}
+
+function playTone(freq, durationSec, type = 'sine', gainVal = 0.08, delay = 0) {
+  if (!soundEnabled) return;
+  try {
+    ensureAudio();
+    if (!audioCtx) return;
+    const now = audioCtx.currentTime + delay;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(gainVal, now + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + durationSec);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(now);
+    osc.stop(now + durationSec + 0.02);
+  } catch (e) {}
+}
+
+function playCountdownBeep() { playTone(660, 0.11, 'sine', 0.06); }
+function playSwitchBeep(isWork) {
+  if (isWork) {
+    playTone(880, 0.16, 'triangle', 0.09, 0);
+    playTone(1174, 0.22, 'triangle', 0.09, 0.11);
+  } else {
+    playTone(523, 0.20, 'sine', 0.08, 0);
+    playTone(392, 0.24, 'sine', 0.07, 0.12);
+  }
+}
+function playFinishFanfare() {
+  playTone(523.25, 0.16, 'triangle', 0.09, 0.00);
+  playTone(659.25, 0.16, 'triangle', 0.09, 0.12);
+  playTone(783.99, 0.18, 'triangle', 0.09, 0.24);
+  playTone(1046.5, 0.42, 'triangle', 0.10, 0.36);
+}
+
+function toggleSound() {
+  soundEnabled = !soundEnabled;
+  if (soundEnabled) playCountdownBeep();
+  if (currentScreen === 'active') {
+    const btn = document.getElementById('activeSoundBtn');
+    if (btn) btn.innerHTML = iconSound(soundEnabled);
+  }
+  showToast(soundEnabled ? 'Audio activado' : 'Audio silenciado');
+}
+
+/* ============================================================================
+   7. CONFETI Y SERPENTINAS EN CANVAS (60fps, SIN DEPENDENCIAS)
+============================================================================ */
+let confettiAnimId = null;
+
+function launchConfetti(count = 100) {
+  const canvas = document.getElementById('confettiCanvas');
+  const frame = document.getElementById('phoneFrame');
+  if (!canvas || !frame) return;
+
+  appState.stats.confettiBursts = (appState.stats.confettiBursts || 0) + 1;
+  syncUnlockedAchievements(true);
+
+  const rect = frame.getBoundingClientRect();
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const w = Math.max(300, rect.width);
+  const h = Math.max(500, rect.height);
+  canvas.width = Math.round(w * dpr);
+  canvas.height = Math.round(h * dpr);
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  if (confettiAnimId) cancelAnimationFrame(confettiAnimId);
+
+  const palette = ['#0EA5E9', '#22C55E', '#FACC15', '#FB923C', '#F43F5E', '#FFFFFF', '#A855F7'];
+  const particles = [];
+
+  for (let i = 0; i < count; i++) {
+    const fromLeft = i % 2 === 0;
+    const isRibbon = i % 3 === 0;
+    particles.push({
+      x: fromLeft ? w * 0.12 + Math.random() * 44 : w * 0.88 - Math.random() * 44,
+      y: h * 0.24 + (Math.random() - 0.5) * 40,
+      vx: (fromLeft ? 1 : -1) * (1.8 + Math.random() * 4.8) + (Math.random() - 0.5) * 1.3,
+      vy: -(5.6 + Math.random() * 6.2),
+      gravity: 0.16 + Math.random() * 0.08,
+      drag: 0.985,
+      color: palette[i % palette.length],
+      isRibbon,
+      w: isRibbon ? 5 + Math.random() * 3 : 6 + Math.random() * 5,
+      h: isRibbon ? 18 + Math.random() * 14 : 6 + Math.random() * 6,
+      rot: Math.random() * Math.PI * 2,
+      vRot: (Math.random() - 0.5) * 0.22,
+      phase: Math.random() * Math.PI * 2,
+      life: 1.0,
+      decay: 0.005 + Math.random() * 0.005
+    });
+  }
+
+  function tick() {
+    ctx.clearRect(0, 0, w, h);
+    let alive = 0;
+
+    for (let i = 0; i < particles.length; i++) {
+      const p = particles[i];
+      p.vx *= p.drag;
+      p.vy = p.vy * p.drag + p.gravity;
+      p.x += p.vx + Math.sin(p.phase) * 0.45;
+      p.y += p.vy;
+      p.rot += p.vRot;
+      p.phase += 0.11;
+      p.life -= p.y > h * 0.65 ? p.decay * 2.1 : p.decay * 0.6;
+      if (p.life <= 0 || p.y > h + 40) continue;
+      alive++;
+
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, Math.min(1, p.life));
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.rot);
+      ctx.fillStyle = p.color;
+
+      if (p.isRibbon) {
+        ctx.beginPath();
+        ctx.moveTo(-p.w / 2, -p.h / 2);
+        ctx.quadraticCurveTo(Math.sin(p.phase) * 6, 0, -p.w / 2, p.h / 2);
+        ctx.lineTo(p.w / 2, p.h / 2);
+        ctx.quadraticCurveTo(p.w + Math.sin(p.phase) * 6, 0, p.w / 2, -p.h / 2);
+        ctx.closePath();
+        ctx.fill();
+      } else {
+        const flip = Math.cos(p.phase);
+        ctx.fillRect(-p.w / 2, -(p.h * flip) / 2, p.w, Math.max(2, Math.abs(p.h * flip)));
+      }
+      ctx.restore();
+    }
+
+    if (alive > 0) {
+      confettiAnimId = requestAnimationFrame(tick);
+    } else {
+      ctx.clearRect(0, 0, w, h);
+      confettiAnimId = null;
+    }
+  }
+  confettiAnimId = requestAnimationFrame(tick);
+}
+
+/* ============================================================================
+   8. ESTADO EN MEMORIA Y UTILIDADES DE INTERFAZ
+============================================================================ */
+let currentScreen = 'train'; // 'train' | 'time' | 'level' | 'active' | 'post' | 'progress' | 'learn' | 'profile'
+let selectedMachine = 'bicicleta';
+let selectedMinutes = 15;
+let selectedLevel = 3;
+let learnTab = 'what'; // 'what' | 'origins' | 'benefits' | 'machines'
+let progressSubTab = 'summary'; // 'summary' | 'achievements'
+let achCategoryFilter = 'all';
+
+let shareFormat = '9:16'; // '9:16' | '4:5'
+let shareTemplate = 'fire'; // 'fire' | 'ticket' | 'medal' | 'poster'
+let firePhotoBg = false;
+
+let activeWorkout = null;
+let lastCompletedSession = null;
+let workoutTimer = null;
+let demoSpeed = 1; // Arranca en 1× tiempo real para pruebas en el gimnasio
+let showZonesOverlay = false;
+let wakeLockSentinel = null; // Mantiene la pantalla encendida durante la rutina (HTTPS)
+
+// Solicita bloqueo de suspensión de pantalla al entrenar (Android Chrome / Safari moderno)
+async function requestWakeLock() {
+  try {
+    if ('wakeLock' in navigator && !wakeLockSentinel) {
+      wakeLockSentinel = await navigator.wakeLock.request('screen');
+      wakeLockSentinel.addEventListener('release', () => { wakeLockSentinel = null; });
+    }
+  } catch (e) {
+    // Continuar con normalidad si el navegador no soporta Wake Lock
+  }
+}
+
+function releaseWakeLock() {
+  try {
+    if (wakeLockSentinel) {
+      wakeLockSentinel.release().catch(() => {});
+      wakeLockSentinel = null;
+    }
+  } catch (e) {
+    wakeLockSentinel = null;
+  }
+}
+
+// Sincronización silenciosa de logros iniciales según historial precargado
+syncUnlockedAchievements(true);
+
+function formatMMSS(sec) {
+  const s = Math.max(0, Math.round(sec));
+  return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+}
+
+function formatHeroTimer(sec) {
+  const s = Math.max(0, Math.ceil(sec));
+  if (s >= 60) return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  return String(s);
+}
+
+function formatRelativeDate(iso) {
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return 'Reciente';
+  const diffDays = Math.floor((Date.now() - d.getTime()) / 86400000);
+  if (diffDays <= 0) return 'Hoy';
+  if (diffDays === 1) return 'Ayer';
+  return `Hace ${diffDays}d`;
+}
+
+function showToast(msg, type = 'info') {
+  const root = document.getElementById('toastRoot');
+  if (!root) return;
+  const styles = {
+    info: 'bg-[#18181f]/95 border-[#32323e] text-white',
+    success: 'bg-emerald-950/95 border-emerald-500/45 text-emerald-200',
+    warn: 'bg-amber-950/95 border-amber-400/45 text-amber-200'
+  };
+  const el = document.createElement('div');
+  el.className = `px-3.5 py-2 rounded-2xl border text-[11.5px] font-bold shadow-2xl backdrop-blur text-center animate-fade-up ${styles[type] || styles.info}`;
+  el.textContent = msg;
+  root.appendChild(el);
+  setTimeout(() => {
+    el.style.transition = 'opacity 0.25s ease';
+    el.style.opacity = '0';
+    setTimeout(() => el.remove(), 260);
+  }, 2400);
+}
+
+function openModal(html) {
+  const root = document.getElementById('modalRoot');
+  if (!root) return;
+  root.innerHTML = `<div class="w-full max-w-[340px] bg-[#141418] border border-[#2a2a33] rounded-3xl p-5 shadow-2xl animate-fade-up">${html}</div>`;
+  root.classList.remove('hidden');
+}
+
+function closeModal() {
+  const root = document.getElementById('modalRoot');
+  if (!root) return;
+  root.classList.add('hidden');
+  root.innerHTML = '';
+}
+
+/* ============================================================================
+   9. ICONOS SVG INLINE
+============================================================================ */
+function iconBike() {
+  return `<svg class="w-14 h-14 text-sky-400/90" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="16" cy="44" r="10"/><circle cx="48" cy="44" r="10"/><path d="M16 44l12-18h14l6 18M28 26l4 18M24 22h8M41 26l-3-8h6"/></svg>`;
+}
+function iconTreadmill() {
+  return `<svg class="w-14 h-14 text-orange-400/90" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M10 46h42l4-4M14 52h36"/><path d="M46 42l6-22-10-4"/><path d="M22 36l6-10 8 4 6-8"/><circle cx="30" cy="18" r="3.5"/></svg>`;
+}
+function iconElliptical() {
+  return `<svg class="w-14 h-14 text-emerald-400/90" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="26" cy="45" rx="14" ry="6"/><path d="M12 45h38l4 6"/><path d="M42 42l6-24-4-6M36 22l-4 20"/><path d="M20 34l8-8 6 4"/></svg>`;
+}
+function iconBack() {
+  return `<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>`;
+}
+function iconClose() {
+  return `<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`;
+}
+function iconInfo() {
+  return `<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><line x1="12" y1="16" x2="12" y2="12"/><circle cx="12" cy="8.2" r="0.8" fill="currentColor" stroke="none"/></svg>`;
+}
+function iconSound(on) {
+  if (on) {
+    return `<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/></svg>`;
+  }
+  return `<svg class="w-5 h-5 text-zinc-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="22" y1="9" x2="16" y2="15"/><line x1="16" y1="9" x2="22" y2="15"/></svg>`;
+}
+function iconLock() {
+  return `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>`;
+}
+function iconPrev() {
+  return `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>`;
+}
+function iconNext() {
+  return `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>`;
+}
+function iconPlayPause(paused) {
+  if (paused) {
+    return `<svg class="w-5 h-5 ml-0.5" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>`;
+  }
+  return `<svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4.5" height="16" rx="1.2"/><rect x="13.5" y="4" width="4.5" height="16" rx="1.2"/></svg>`;
+}
+function getMachineIcon(id) {
+  if (id === 'caminadora') return iconTreadmill();
+  if (id === 'eliptica') return iconElliptical();
+  return iconBike();
+}
+
+/* ============================================================================
+   10. CHROME (BANNER ANUNCIO + BARRA INFERIOR) Y ENRUTADOR
+============================================================================ */
+function updateChrome() {
+  const adSlot = document.getElementById('adBannerSlot');
+  const nav = document.getElementById('bottomNav');
+  const jumpEnd = document.getElementById('jumpEndBtn');
+  const phoneFrame = document.getElementById('phoneFrame');
+
+  // Toggle overlay zonas UX en la pantalla activo
+  if (phoneFrame) {
+    phoneFrame.classList.toggle('show-zones', showZonesOverlay && currentScreen === 'active');
+  }
+
+  // Botón saltar al final en panel lateral
+  if (jumpEnd) {
+    jumpEnd.classList.toggle('hidden', currentScreen !== 'active' || !activeWorkout);
+  }
+
+  // Banner sutil de anuncio SOLO en plan gratis y NUNCA en pantalla Activo
+  if (adSlot) {
+    const showAd = appState.plan === 'gratis' && !['active', 'post'].includes(currentScreen);
+    if (showAd) {
+      adSlot.classList.remove('hidden');
+      adSlot.innerHTML = `
+        <div class="bg-[#111116] border-b border-[#222229] px-3.5 py-1.5 flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="px-1.5 py-0.5 rounded bg-amber-400/20 text-amber-300 text-[8.5px] font-black uppercase border border-amber-400/30">Ad</span>
+            <p class="text-[10px] text-zinc-400 truncate">Mejora a Pro o Full para entrenar sin anuncios</p>
+          </div>
+          <button onclick="navigateTab('profile')" class="text-[10px] font-bold text-sky-400 whitespace-nowrap">Ver planes</button>
+        </div>
+      `;
+    } else {
+      adSlot.classList.add('hidden');
+      adSlot.innerHTML = '';
+    }
+  }
+
+  // Barra de navegación inferior oculta durante Activo
+  if (nav) {
+    if (currentScreen === 'active') {
+      nav.classList.add('hidden');
+    } else {
+      nav.classList.remove('hidden');
+      const items = [
+        { id: 'train',    label: 'Entrenar', icon: `<path d="M13 2L3 14h7l-1 8 10-12h-7l1-8z"/>` },
+        { id: 'progress', label: 'Progreso', icon: `<line x1="6" y1="20" x2="6" y2="14"/><line x1="12" y1="20" x2="12" y2="8"/><line x1="18" y1="20" x2="18" y2="4"/>` },
+        { id: 'learn',    label: 'Aprender', icon: `<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>` },
+        { id: 'profile',  label: 'Perfil',   icon: `<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>` }
+      ];
+      const activeTab = ['train', 'time', 'level', 'post'].includes(currentScreen) ? 'train' : currentScreen;
+
+      nav.innerHTML = items.map(it => {
+        const isActive = activeTab === it.id;
+        return `
+          <button onclick="navigateTab('${it.id}')" class="btn-press flex-1 flex flex-col items-center gap-1 py-1 rounded-xl ${isActive ? 'text-white' : 'text-zinc-500 hover:text-zinc-300'}">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${isActive ? '2.4' : '1.9'}" stroke-linecap="round" stroke-linejoin="round">${it.icon}</svg>
+            <span class="text-[10px] font-bold">${it.label}</span>
+          </button>
+        `;
+      }).join('');
+    }
+  }
+}
+
+function renderScreen() {
+  try {
+    updateChrome();
+    const vp = document.getElementById('appViewport');
+    if (!vp) return;
+
+    // Bloquear scroll del viewport únicamente en pantalla Activo (Cockpit fijo al 100%)
+    if (currentScreen === 'active') {
+      vp.classList.remove('overflow-y-auto');
+      vp.classList.add('overflow-hidden');
+    } else {
+      vp.classList.add('overflow-y-auto');
+      vp.classList.remove('overflow-hidden');
+      vp.scrollTop = 0;
+    }
+
+    if (currentScreen === 'learn') {
+      if (!Array.isArray(appState.stats.visitedLearnTabs)) appState.stats.visitedLearnTabs = [];
+      if (!appState.stats.visitedLearnTabs.includes(learnTab)) {
+        appState.stats.visitedLearnTabs.push(learnTab);
+        syncUnlockedAchievements(false);
+      }
+    }
+
+    switch (currentScreen) {
+      case 'train':    vp.innerHTML = renderTrainScreen(); break;
+      case 'time':     vp.innerHTML = renderTimeScreen(); break;
+      case 'level':    vp.innerHTML = renderLevelScreen(); break;
+      case 'active':   vp.innerHTML = renderActiveScreen(); break;
+      case 'post':     vp.innerHTML = renderPostWorkoutScreen(); break;
+      case 'progress': vp.innerHTML = renderProgressScreen(); break;
+      case 'learn':    vp.innerHTML = renderLearnScreen(); break;
+      case 'profile':  vp.innerHTML = renderProfileScreen(); break;
+      default:         vp.innerHTML = renderTrainScreen();
+    }
+  } catch (err) {
+    console.error('Error al renderizar pantalla:', err);
+    const vp = document.getElementById('appViewport');
+    if (vp) {
+      vp.innerHTML = `<div class="p-6 text-center"><p class="text-rose-400 text-sm font-bold">Ocurrió un error al cargar esta vista.</p><button onclick="navigateTab('train')" class="mt-4 px-4 py-2 bg-white text-black rounded-xl text-xs font-bold">Volver al inicio</button></div>`;
+    }
+  }
+}
+
+/* ============================================================================
+   11. PANTALLA 1: ENTRENAR (SELECCIÓN DE MÁQUINA)
+============================================================================ */
+function renderTrainScreen() {
+  const unlockedTotal = getAllEvaluatedAchievements().filter(x => x.unlocked).length;
+  const planBadges = {
+    gratis:  `<span class="px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-zinc-900 border border-[#2a2a33] text-zinc-400">Gratis</span>`,
+    mensual: `<span class="px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-sky-500/20 border border-sky-400/40 text-sky-300">Pro Mensual</span>`,
+    full:    `<span class="px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-amber-400/20 border border-amber-400/45 text-amber-300">Full + 1 Amigo</span>`
+  };
+  const planBadge = planBadges[appState.plan] || planBadges.gratis;
+
+  const accountPrompt = (!appState.profile.isRegistered && !appState.dismissedAccountCard) ? `
+    <div class="mb-4 bg-[#141417] border border-[#26262B] rounded-2xl p-3.5 flex items-center justify-between gap-3">
+      <div class="min-w-0">
+        <p class="text-xs font-extrabold text-white">Guarda tu racha y logros</p>
+        <p class="text-[11px] text-zinc-400 mt-0.5">Crea tu cuenta con @usuario, correo y edad.</p>
+      </div>
+      <div class="flex items-center gap-1.5 flex-shrink-0">
+        <button onclick="navigateTab('profile')" class="btn-press px-3 py-1.5 rounded-xl bg-white text-black text-[11px] font-extrabold">Crear</button>
+        <button onclick="dismissAccountCard()" class="p-1 text-zinc-500 hover:text-zinc-300" title="Ocultar">${iconClose()}</button>
+      </div>
+    </div>
+  ` : '';
+
+  const machineCards = Object.values(MACHINES).map(m => `
+    <button onclick="selectMachine('${m.id}')" class="btn-press relative w-full h-[116px] rounded-3xl overflow-hidden border border-[#26262B] text-left flex items-center justify-between px-5 group"
+      style="background: linear-gradient(110deg, ${m.gradTo} 10%, ${m.gradFrom} 120%);">
+      <!-- Scrim inferior oscuro para contraste perfecto -->
+      <div class="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent pointer-events-none"></div>
+      <div class="relative z-10 flex flex-col justify-center min-w-0 pr-3">
+        <span class="inline-flex w-fit px-2 py-0.5 rounded-md text-[9.5px] font-black uppercase tracking-wider mb-1.5" style="background: ${m.accent}26; color: ${m.accent}; border: 1px solid ${m.accent}44;">
+          ${m.tag}
+        </span>
+        <h2 class="text-2xl font-black text-white tracking-tight leading-none whitespace-nowrap">${m.name}</h2>
+        <p class="text-[11.5px] text-zinc-300 mt-1.5">${m.subtitle}</p>
+      </div>
+      <div class="relative z-10 flex-shrink-0 opacity-95 group-hover:scale-105 transition-transform">
+        ${getMachineIcon(m.id)}
+      </div>
+    </button>
+  `).join('');
+
+  return `
+    <div class="px-5 pt-5 pb-6 animate-fade-up">
+      <header class="flex items-start justify-between gap-3 mb-5">
+        <div>
+          <p class="text-[11px] font-bold uppercase tracking-widest text-sky-400">PulsoHIIT</p>
+          <h1 class="text-2xl font-black text-white tracking-tight mt-0.5">Entrenamientos HIIT</h1>
+          <p class="text-[11.5px] text-zinc-400 mt-0.5">Elige tu máquina · adaptado a <strong class="text-zinc-200">${appState.profile.age} años</strong></p>
+        </div>
+        <div class="flex flex-col items-end gap-1.5">
+          <div class="flex items-center gap-1.5">
+            <button onclick="openAchievementsView()" class="btn-press px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-400/10 border border-amber-400/35 text-amber-300 tabular-nums" title="Ver tus 100 logros">
+              🏆 ${unlockedTotal}/100
+            </button>
+            <span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#141417] border border-[#26262B] text-white tabular-nums">🔥 ${appState.streak}d</span>
+          </div>
+          ${planBadge}
+        </div>
+      </header>
+
+      ${accountPrompt}
+
+      <div class="flex flex-col gap-3.5">
+        ${machineCards}
+      </div>
+
+      <div class="mt-5 bg-[#111115] border border-[#222229] rounded-2xl p-3.5 flex items-center justify-between gap-3">
+        <div>
+          <p class="text-xs font-bold text-white">¿Primera vez haciendo HIIT?</p>
+          <p class="text-[11px] text-zinc-400 mt-0.5">Conoce la curva de picos y cómo ajustar tu máquina.</p>
+        </div>
+        <button onclick="navigateTab('learn')" class="btn-press px-3 py-1.5 rounded-xl bg-[#1d1d24] border border-[#2d2d36] text-[11px] font-bold text-sky-400 whitespace-nowrap">Aprender</button>
+      </div>
+    </div>
+  `;
+}
+
+/* ============================================================================
+   12. PANTALLA 2: SELECCIÓN DE TIEMPO (CUADRÍCULA 2×2 EQUILIBRADA)
+============================================================================ */
+function renderTimeScreen() {
+  const m = MACHINES[selectedMachine] || MACHINES.bicicleta;
+  const grid = TIME_OPTIONS.map(t => {
+    const isSel = selectedMinutes === t.minutes;
+    return `
+      <button onclick="selectMinutes(${t.minutes})" class="btn-press aspect-square rounded-3xl p-4 flex flex-col items-center justify-center text-center border transition ${isSel ? 'bg-[#1c1c23] border-white/60' : 'bg-[#141417] border-[#26262B] hover:border-zinc-500'}">
+        <span class="text-5xl font-black text-white tabular-nums leading-none">${t.minutes}'</span>
+        <span class="text-[11px] font-bold uppercase tracking-widest text-zinc-400 mt-1.5">Minutos</span>
+        <span class="mt-2.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold" style="background: ${m.accent}20; color: ${m.accent};">${t.tag}</span>
+        <span class="text-[10px] text-zinc-500 mt-1 leading-tight">${t.desc}</span>
+      </button>
+    `;
+  }).join('');
+
+  return `
+    <div class="px-5 pt-4 pb-6 animate-fade-up flex flex-col min-h-full">
+      <div class="flex items-center justify-between mb-6">
+        <button onclick="navigateTab('train')" class="btn-press w-9 h-9 rounded-full bg-[#141417] border border-[#26262B] flex items-center justify-center text-zinc-200">${iconBack()}</button>
+        <span class="text-sm font-extrabold text-white">HIIT ${m.name}</span>
+        <button onclick="showInfoModal('time')" class="btn-press w-9 h-9 rounded-full bg-[#141417] border border-[#26262B] flex items-center justify-center text-zinc-300">${iconInfo()}</button>
+      </div>
+
+      <h1 class="text-2xl font-black text-white text-center tracking-tight mb-1">Elige el tiempo para tu HIIT</h1>
+      <p class="text-xs text-zinc-400 text-center mb-6">Paso 2 de 3 · incluye calentamiento y enfriamiento</p>
+
+      <div class="grid grid-cols-2 gap-3.5">
+        ${grid}
+      </div>
+    </div>
+  `;
+}
+
+/* ============================================================================
+   13. PANTALLA 3: SELECCIÓN DE NIVEL (1 AL 5 · CONTRASTE AAA EN NIVEL 3)
+============================================================================ */
+function renderLevelScreen() {
+  const m = MACHINES[selectedMachine] || MACHINES.bicicleta;
+  const rows = Object.values(LEVELS).map(lvl => {
+    const locked = lvl.lockedFree && appState.plan === 'gratis' && !appState.unlockedTempSession;
+    const kcal = estimateKcal(selectedMachine, selectedMinutes, lvl.num);
+    const workVals = getAdaptedMetrics(selectedMachine, lvl.num, 'work');
+    return `
+      <button onclick="confirmStartWorkout(${lvl.num})" class="btn-press w-full bg-[#141417] border border-[#26262B] hover:border-zinc-500 rounded-2xl overflow-hidden flex items-stretch text-left min-h-[76px]">
+        <!-- Insignia de color con contraste garantizado (#121212 en amarillo/naranja) -->
+        <div class="w-[74px] flex-shrink-0 flex flex-col items-center justify-center" style="background: ${lvl.color}; color: ${lvl.textColor};">
+          <span class="text-[10px] font-extrabold uppercase tracking-wider opacity-90">Nivel</span>
+          <span class="text-3xl font-black leading-none tabular-nums mt-0.5">${lvl.num}</span>
+        </div>
+        <div class="flex-1 px-4 py-2.5 flex items-center justify-between gap-2 min-w-0">
+          <div class="min-w-0">
+            <div class="flex items-center gap-2">
+              <p class="text-base font-extrabold text-white leading-tight">${lvl.name}</p>
+              ${locked ? `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-400/15 text-amber-300 text-[9px] font-black border border-amber-400/35">${iconLock()} PRO</span>` : ''}
+            </div>
+            <p class="text-[11px] text-zinc-400 tabular-nums mt-1">${lvl.ratio} · ~${kcal} kcal · ${workVals.rightLabel} ${workVals.rightVal}</p>
+          </div>
+          <span class="text-zinc-500 text-lg font-bold">${locked ? '' : '›'}</span>
+        </div>
+      </button>
+    `;
+  }).join('');
+
+  return `
+    <div class="px-5 pt-4 pb-6 animate-fade-up">
+      <div class="flex items-center justify-between mb-5">
+        <button onclick="currentScreen='time'; renderScreen();" class="btn-press w-9 h-9 rounded-full bg-[#141417] border border-[#26262B] flex items-center justify-center text-zinc-200">${iconBack()}</button>
+        <span class="text-sm font-extrabold text-white tabular-nums">HIIT ${m.name} · ${selectedMinutes}'</span>
+        <button onclick="showInfoModal('level')" class="btn-press w-9 h-9 rounded-full bg-[#141417] border border-[#26262B] flex items-center justify-center text-zinc-300">${iconInfo()}</button>
+      </div>
+
+      <h1 class="text-2xl font-black text-white text-center tracking-tight mb-1">Ahora elige tu nivel</h1>
+      <p class="text-xs text-zinc-400 text-center mb-5">Paso 3 de 3 · escala 0–${appState.profile.machineScale} · ${appState.profile.age} años</p>
+
+      <div class="flex flex-col gap-2.5">
+        ${rows}
+      </div>
+    </div>
+  `;
+}
+
+/* ============================================================================
+   14. PANTALLA 4: ACTIVO — COCKPIT EQUILIBRADO
+       Proporciones exactas: TOP 7% · DUAL 25% · MÉTRICAS 21% · BARRAS 36% · PULGAR 11%
+============================================================================ */
+function getWorkoutElapsed() {
+  if (!activeWorkout) return 0;
+  const past = activeWorkout.blocks.slice(0, activeWorkout.blockIdx).reduce((s, b) => s + b.duration, 0);
+  const cur = activeWorkout.blocks[activeWorkout.blockIdx];
+  const curElapsed = cur ? (cur.duration - activeWorkout.remaining) : 0;
+  return Math.min(activeWorkout.totalSec, Math.max(0, past + curElapsed));
+}
+
+function renderActiveScreen() {
+  if (!activeWorkout) {
+    return `<div class="p-6 text-center"><p class="text-zinc-400">Sin entrenamiento activo.</p></div>`;
+  }
+  const w = activeWorkout;
+  const cur = w.blocks[w.blockIdx];
+  const next = w.blocks[w.blockIdx + 1];
+  const curVals = getAdaptedMetrics(w.machine, w.level, cur.type);
+  const nextVals = next ? getAdaptedMetrics(w.machine, w.level, next.type) : null;
+  const pct = Math.min(100, Math.max(0, ((cur.duration - w.remaining) / cur.duration) * 100));
+
+  const r = 49;
+  const circ = 2 * Math.PI * r;
+  const offset = circ * (1 - pct / 100);
+  const elapsed = formatMMSS(getWorkoutElapsed());
+  const total = formatMMSS(w.totalSec);
+
+  // Gráfica de barras con COLORES INVERTIDOS (futuros apagados, completados encendidos al 100%)
+  const barsHtml = w.blocks.map((blk, i) => {
+    const isPast = i < w.blockIdx;
+    const isCur = i === w.blockIdx;
+    const muted = `${blk.color}38`; // ~22% opacidad para futuros
+    return `
+      <div class="flex-1 h-full flex flex-col justify-end relative">
+        <div id="barPtr_${i}" class="${isCur ? 'flex' : 'hidden'} absolute -top-3.5 left-1/2 pointer-bounce flex-col items-center pointer-events-none">
+          <span class="w-0 h-0 border-l-[4.5px] border-r-[4.5px] border-t-[6px] border-l-transparent border-r-transparent" style="border-top-color: ${blk.color};"></span>
+        </div>
+        <div id="barBox_${i}"
+          class="w-full rounded-t-[4px] relative overflow-hidden ${isCur ? 'ring-1 ring-white/85' : ''}"
+          style="height: ${blk.heightPct}%; background: ${isPast ? blk.color : muted}; box-shadow: ${isPast ? `0 0 8px ${blk.color}55` : 'none'};">
+          <div id="barFill_${i}" class="absolute inset-y-0 left-0" style="width: ${isCur ? pct : 0}%; background: ${blk.color}; box-shadow: 0 0 12px ${blk.color}99; display: ${isCur ? 'block' : 'none'};"></div>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  return `
+    <div class="h-full w-full bg-black px-4 py-1.5 flex flex-col select-none overflow-hidden">
+      <!-- ZONA 1: TOP (7%) -->
+      <div class="zone-guide flex items-center justify-between px-1 min-h-0" style="height: 7%;">
+        <span class="zone-label">TOP 7%</span>
+        <button onclick="confirmExitWorkout()" class="btn-press w-9 h-9 rounded-full flex items-center justify-center text-zinc-300 hover:bg-white/10" title="Terminar">${iconClose()}</button>
+        <span class="text-[13px] font-extrabold text-white tracking-wide tabular-nums">HIIT ${w.minutes}' - Nivel ${w.level}</span>
+        <button id="activeSoundBtn" onclick="toggleSound()" class="btn-press w-9 h-9 rounded-full flex items-center justify-center text-zinc-200 hover:bg-white/10" title="Audio">${iconSound(soundEnabled)}</button>
+      </div>
+
+      <!-- ZONA 2: DUAL (25% — Anillo circular compacto + Bloque/Siguiente) -->
+      <div class="zone-guide py-1.5 flex items-center min-h-0" style="height: 25%;">
+        <span class="zone-label">DUAL 25%</span>
+        <div class="w-full h-full bg-[#0c0c10] border border-[#202028] rounded-3xl px-3.5 py-2 flex items-center gap-3.5">
+          <div class="relative w-[116px] h-[116px] flex-shrink-0 flex items-center justify-center">
+            <svg class="w-full h-full -rotate-90" viewBox="0 0 116 116">
+              <circle cx="58" cy="58" r="${r}" fill="none" stroke="#25252b" stroke-width="8.5"/>
+              <circle id="activeRingArc" cx="58" cy="58" r="${r}" fill="none" stroke="${cur.color}" stroke-width="8.5" stroke-linecap="round"
+                stroke-dasharray="${circ}" stroke-dashoffset="${offset}"
+                style="filter: drop-shadow(0 0 7px ${cur.color}75); transition: stroke-dashoffset 0.14s linear;"/>
+            </svg>
+            <span id="activeCountdown" class="absolute text-[37px] font-black leading-none text-white tabular-nums tracking-tight">${formatHeroTimer(w.remaining)}</span>
+          </div>
+
+          <div class="flex-1 min-w-0 flex flex-col justify-center gap-1.5">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="w-2.5 h-2.5 rounded-full flex-shrink-0" style="background: ${cur.color}; box-shadow: 0 0 8px ${cur.color};"></span>
+              <span class="text-xs font-extrabold uppercase tracking-wide text-white truncate">${cur.name}</span>
+            </div>
+            <p class="text-[11.5px] font-bold text-zinc-400 tabular-nums">
+              bloque <span class="text-white font-black">${w.blockIdx + 1}/${w.blocks.length}</span>
+            </p>
+            <div class="h-px bg-[#22222a] my-0.5"></div>
+            <div>
+              <p class="text-[9.5px] font-bold uppercase tracking-wider text-zinc-500">Siguiente</p>
+              <p class="text-[12px] font-semibold text-zinc-200 tabular-nums truncate mt-0.5">
+                ${next ? `${nextVals.leftVal} / ${nextVals.rightVal}` : '¡Recta final!'}
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ZONA 3: MÉTRICAS (21% — Solo RPM/Velocidad y Resistencia/Inclinación) -->
+      <div class="zone-guide flex items-center min-h-0" style="height: 21%;">
+        <span class="zone-label">MÉTRICAS 21%</span>
+        <div class="w-full flex items-center justify-between">
+          <div class="flex-1 text-center pr-2">
+            <p class="text-[11px] font-bold uppercase tracking-wider text-zinc-400 mb-1.5">${curVals.leftLabel}</p>
+            <p class="text-[32px] font-black text-zinc-100 tabular-nums leading-none tracking-tight">${curVals.leftVal}</p>
+          </div>
+          <div class="w-px h-16 bg-[#26262e] flex-shrink-0"></div>
+          <div class="flex-1 text-center pl-2">
+            <p class="text-[11px] font-bold uppercase tracking-wider mb-1.5" style="color: ${cur.color};">${curVals.rightLabel}</p>
+            <p class="text-[42px] font-black text-white tabular-nums leading-none tracking-tight">${curVals.rightVal}</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- ZONA 4: BARRAS (36% — Gráfica protagonista con colores invertidos) -->
+      <div class="zone-guide flex flex-col justify-end pb-1 pt-4 min-h-0" style="height: 36%;">
+        <span class="zone-label">BARRAS 36%</span>
+        <div class="w-full flex-1 min-h-0 flex items-end gap-[3.5px] pt-4">
+          ${barsHtml}
+        </div>
+        <div class="flex items-center justify-between text-[10.5px] font-semibold text-zinc-500 mt-2 tabular-nums">
+          <span>00:00</span>
+          <span id="activeElapsedTotal" class="text-zinc-300 font-bold">${elapsed} / ${total}</span>
+          <span>${total}</span>
+        </div>
+      </div>
+
+      <!-- ZONA 5: PULGAR (11% — Controles ergonómicos) -->
+      <div class="zone-guide flex items-center justify-center gap-5 min-h-0" style="height: 11%;">
+        <span class="zone-label">PULGAR 11%</span>
+        <button onclick="stepWorkoutBlock(-1)" class="btn-press w-12 h-11 rounded-full bg-[#151519] border border-[#27272f] flex items-center justify-center text-zinc-300 hover:border-zinc-500" title="Bloque anterior">${iconPrev()}</button>
+        <button id="activePauseBtn" onclick="togglePauseWorkout()" class="btn-press w-16 h-12 rounded-2xl bg-white text-black flex items-center justify-center shadow-xl" title="Pausa / Reanudar">${iconPlayPause(w.paused)}</button>
+        <button onclick="stepWorkoutBlock(1)" class="btn-press w-12 h-11 rounded-full bg-[#151519] border border-[#27272f] flex items-center justify-center text-zinc-300 hover:border-zinc-500" title="Siguiente bloque">${iconNext()}</button>
+      </div>
+    </div>
+  `;
+}
+
+// Actualización ligera en sitio para mantener fluidez a 60fps en 1× y 10× Demo
+function updateActiveDOM() {
+  if (!activeWorkout || currentScreen !== 'active') return;
+  const w = activeWorkout;
+  const cur = w.blocks[w.blockIdx];
+  const pct = Math.min(100, Math.max(0, ((cur.duration - w.remaining) / cur.duration) * 100));
+
+  const cd = document.getElementById('activeCountdown');
+  if (cd) cd.textContent = formatHeroTimer(w.remaining);
+
+  const arc = document.getElementById('activeRingArc');
+  if (arc) {
+    const circ = 2 * Math.PI * 49;
+    arc.setAttribute('stroke-dashoffset', String(circ * (1 - pct / 100)));
+  }
+
+  const fill = document.getElementById(`barFill_${w.blockIdx}`);
+  if (fill) fill.style.width = `${pct}%`;
+
+  const elTot = document.getElementById('activeElapsedTotal');
+  if (elTot) elTot.textContent = `${formatMMSS(getWorkoutElapsed())} / ${formatMMSS(w.totalSec)}`;
+}
+
+/* ============================================================================
+   15. CONTROL DEL TEMPORIZADOR DE ENTRENAMIENTO
+============================================================================ */
+function confirmStartWorkout(levelNum) {
+  const lvl = LEVELS[levelNum];
+  if (!lvl) return;
+  selectedLevel = levelNum;
+
+  // Validar candado en plan gratis para niveles 4 y 5
+  if (lvl.lockedFree && appState.plan === 'gratis' && !appState.unlockedTempSession) {
+    openModal(`
+      <div class="text-center">
+        <div class="w-12 h-12 rounded-2xl mx-auto flex items-center justify-center bg-amber-400/15 border border-amber-400/35 text-amber-300 mb-3">${iconLock()}</div>
+        <h3 class="text-base font-black text-white">Nivel ${lvl.num} · ${lvl.name}</h3>
+        <p class="text-xs text-zinc-400 mt-1.5 mb-4">En el plan Gratis puedes ver un anuncio corto para desbloquear esta sesión o activar Pro / Full.</p>
+        <div class="flex flex-col gap-2">
+          <button onclick="unlockWithAdSim()" class="btn-press w-full py-2.5 rounded-xl bg-amber-400 text-[#121212] text-xs font-black">Ver anuncio (desbloquear 1 sesión)</button>
+          <button onclick="closeModal(); navigateTab('profile');" class="btn-press w-full py-2.5 rounded-xl bg-white text-black text-xs font-extrabold">Ver planes Pro / Full</button>
+          <button onclick="closeModal()" class="py-2 text-xs font-semibold text-zinc-400">Ahora no</button>
+        </div>
+      </div>
+    `);
+    return;
+  }
+
+  // Aviso de salud requerido la primera vez (buena práctica Google Play)
+  if (!appState.healthAccepted) {
+    openModal(`
+      <div>
+        <span class="inline-block px-2 py-0.5 rounded bg-sky-500/15 border border-sky-400/35 text-sky-300 text-[10px] font-black uppercase mb-2">Aviso de salud</span>
+        <h3 class="text-base font-extrabold text-white">Entrena seguro</h3>
+        <p class="text-xs text-zinc-400 mt-1.5 leading-relaxed">
+          El HIIT es un entrenamiento de alta intensidad. Si tienes alguna condición cardiovascular o molestia articular, consulta a un profesional antes de iniciar. Las cargas sugeridas son orientativas y varían según cada marca de máquina.
+        </p>
+        <div class="flex flex-col gap-2 mt-4">
+          <button onclick="acceptHealthAndStart()" class="btn-press w-full py-2.5 rounded-xl bg-white text-black text-xs font-extrabold">Entendido, comenzar</button>
+          <button onclick="closeModal()" class="py-2 text-xs font-semibold text-zinc-400">Cancelar</button>
+        </div>
+      </div>
+    `);
+    return;
+  }
+
+  startWorkout();
+}
+
+function unlockWithAdSim() {
+  appState.unlockedTempSession = true;
+  saveState();
+  closeModal();
+  showToast('Anuncio completado · Sesión desbloqueada', 'success');
+  confirmStartWorkout(selectedLevel);
+}
+
+function acceptHealthAndStart() {
+  appState.healthAccepted = true;
+  saveState();
+  closeModal();
+  startWorkout();
+}
+
+function startWorkout() {
+  stopWorkoutTimer();
+  ensureAudio();
+  requestWakeLock();
+  const { blocks, intervalsCount, exactTotalSec } = buildWorkoutBlocks(selectedMachine, selectedMinutes, selectedLevel);
+  activeWorkout = {
+    machine: selectedMachine,
+    minutes: selectedMinutes,
+    level: selectedLevel,
+    blocks,
+    intervalsCount,
+    totalSec: exactTotalSec,
+    blockIdx: 0,
+    remaining: blocks[0].duration,
+    paused: false,
+    lastBeepInt: null,
+    lastTickAt: Date.now()
+  };
+  currentScreen = 'active';
+  renderScreen();
+  startWorkoutInterval();
+}
+
+function startWorkoutInterval() {
+  if (workoutTimer) {
+    clearInterval(workoutTimer);
+    workoutTimer = null;
+  }
+  const tickMs = 100; // 10 Hz para barra y anillo suaves
+  workoutTimer = setInterval(() => {
+    if (!activeWorkout || activeWorkout.paused) {
+      if (activeWorkout) activeWorkout.lastTickAt = Date.now();
+      return;
+    }
+
+    // Cálculo por reloj real (Date.now) para evitar desfases si cambia de app o bloquea pantalla
+    const nowTs = Date.now();
+    const elapsedRealSec = Math.max(0, (nowTs - (activeWorkout.lastTickAt || nowTs)) / 1000);
+    activeWorkout.lastTickAt = nowTs;
+    activeWorkout.remaining -= elapsedRealSec * demoSpeed;
+
+    // Pitidos 3-2-1 antes de cambiar de bloque en modo tiempo real
+    const secCeil = Math.ceil(activeWorkout.remaining);
+    if (secCeil >= 1 && secCeil <= 3 && secCeil !== activeWorkout.lastBeepInt) {
+      activeWorkout.lastBeepInt = secCeil;
+      if (demoSpeed === 1) playCountdownBeep();
+    }
+
+    // Avanza uno o más bloques de forma segura si hubo un salto tras volver de segundo plano
+    let changedBlock = false;
+    while (activeWorkout.remaining <= 0) {
+      const overflow = -activeWorkout.remaining;
+      activeWorkout.lastBeepInt = null;
+      if (activeWorkout.blockIdx + 1 >= activeWorkout.blocks.length) {
+        completeWorkout();
+        return;
+      }
+      activeWorkout.blockIdx += 1;
+      activeWorkout.remaining = activeWorkout.blocks[activeWorkout.blockIdx].duration - overflow;
+      changedBlock = true;
+    }
+
+    if (changedBlock) {
+      const newBlk = activeWorkout.blocks[activeWorkout.blockIdx];
+      playSwitchBeep(newBlk.type === 'work');
+      renderScreen();
+      return;
+    }
+
+    updateActiveDOM();
+  }, tickMs);
+}
+
+function stopWorkoutTimer() {
+  if (workoutTimer) {
+    clearInterval(workoutTimer);
+    workoutTimer = null;
+  }
+  releaseWakeLock();
+}
+
+function togglePauseWorkout() {
+  if (!activeWorkout) return;
+  activeWorkout.paused = !activeWorkout.paused;
+  activeWorkout.lastTickAt = Date.now();
+  if (activeWorkout.paused) releaseWakeLock();
+  else requestWakeLock();
+  const btn = document.getElementById('activePauseBtn');
+  if (btn) btn.innerHTML = iconPlayPause(activeWorkout.paused);
+  showToast(activeWorkout.paused ? 'Entrenamiento en pausa' : '¡Vamos! Continuando');
+}
+
+function stepWorkoutBlock(delta) {
+  if (!activeWorkout) return;
+  const target = activeWorkout.blockIdx + delta;
+  if (target < 0) {
+    activeWorkout.blockIdx = 0;
+    activeWorkout.remaining = activeWorkout.blocks[0].duration;
+  } else if (target >= activeWorkout.blocks.length) {
+    completeWorkout();
+    return;
+  } else {
+    activeWorkout.blockIdx = target;
+    activeWorkout.remaining = activeWorkout.blocks[target].duration;
+    playSwitchBeep(activeWorkout.blocks[target].type === 'work');
+  }
+  activeWorkout.lastBeepInt = null;
+  activeWorkout.lastTickAt = Date.now();
+  renderScreen();
+}
+
+function confirmExitWorkout() {
+  if (!activeWorkout) return;
+  const wasPaused = activeWorkout.paused;
+  activeWorkout.paused = true;
+  releaseWakeLock();
+  openModal(`
+    <div class="text-center">
+      <h3 class="text-base font-extrabold text-white">¿Terminar entrenamiento?</h3>
+      <p class="text-xs text-zinc-400 mt-1.5 mb-4">Si sales ahora no se sumará esta sesión ni tu racha.</p>
+      <div class="flex flex-col gap-2">
+        <button onclick="closeModal(); if(activeWorkout){ activeWorkout.paused=${wasPaused}; activeWorkout.lastTickAt=Date.now(); if(!activeWorkout.paused){ requestWakeLock(); } renderScreen(); }" class="btn-press w-full py-2.5 rounded-xl bg-white text-black text-xs font-extrabold">Seguir entrenando</button>
+        <button onclick="closeModal(); stopWorkoutTimer(); activeWorkout=null; navigateTab('train');" class="btn-press w-full py-2.5 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-300 text-xs font-bold">Salir sin guardar</button>
+      </div>
+    </div>
+  `);
+}
+
+function jumpToEndWorkout() {
+  if (!activeWorkout) return;
+  completeWorkout();
+}
+
+function completeWorkout() {
+  stopWorkoutTimer();
+  playFinishFanfare();
+
+  const w = activeWorkout;
+  const kcal = estimateKcal(w.machine, w.minutes, w.level);
+  const peakAdapted = getAdaptedMetrics(w.machine, w.level, 'work');
+
+  appState.streak += 1;
+  appState.unlockedTempSession = false;
+  const todayIdx = (new Date().getDay() + 6) % 7; // Lun=0 .. Dom=6
+  appState.weeklyMinutes[todayIdx] = (appState.weeklyMinutes[todayIdx] || 0) + w.minutes;
+
+  const newEntry = {
+    id: 's_' + Date.now(),
+    date: new Date().toISOString(),
+    machine: w.machine,
+    minutes: w.minutes,
+    level: w.level,
+    kcal,
+    peakRes: peakAdapted.rightVal,
+    ageUsed: appState.profile.age,
+    blocksCount: w.blocks.length
+  };
+  appState.history.unshift(newEntry);
+
+  const newlyUnlocked = syncUnlockedAchievements(true);
+
+  lastCompletedSession = {
+    ...newEntry,
+    peakLabel: peakAdapted.rightLabel,
+    blocks: w.blocks,
+    intervalsCount: w.intervalsCount,
+    calibrationAnswer: null,
+    newAchievements: newlyUnlocked
+  };
+  saveState();
+
+  activeWorkout = null;
+  currentScreen = 'post';
+  renderScreen();
+  // Celebración inmediata con confeti y serpentinas
+  setTimeout(() => launchConfetti(105), 120);
+
+  // Intersticial simulado solo en plan gratis (tras disfrutar el confeti)
+  if (appState.plan === 'gratis') {
+    setTimeout(() => {
+      if (currentScreen !== 'post') return;
+      openModal(`
+        <div class="text-center">
+          <span class="inline-block px-2 py-0.5 text-[10px] font-bold bg-amber-400/20 text-amber-300 rounded border border-amber-400/30 mb-3">ANUNCIO INTERSTICIAL (DEMO)</span>
+          <div class="bg-[#1c1c21] border border-[#26262B] rounded-2xl p-6 mb-4">
+            <p class="text-sm font-extrabold text-white">Elimina los anuncios para siempre</p>
+            <p class="text-xs text-zinc-400 mt-1">Con PulsoHIIT Pro o Full (pago único + 1 amigo gratis) entrenas sin interrupciones.</p>
+          </div>
+          <button onclick="closeModal()" class="btn-press w-full py-2.5 rounded-xl bg-white text-black text-xs font-extrabold">Cerrar anuncio y ver resultados</button>
+        </div>
+      `);
+    }, 2600);
+  }
+}
+
+/* ============================================================================
+   16. PANTALLA 5: POST-ENTRENO + AUTO-CALIBRACIÓN + 4 PLANTILLAS VIRALES
+============================================================================ */
+function buildShareCardHTML(s) {
+  const m = MACHINES[s.machine] || MACHINES.bicicleta;
+  const lvl = LEVELS[s.level] || LEVELS[3];
+  const usernameDisplay = `@${appState.profile.username || 'invitado'}`;
+  const miniBars = (s.blocks || []).map(b =>
+    `<div class="flex-1 rounded-t-[2px]" style="height: ${b.heightPct}%; background: ${b.color}; box-shadow: 0 0 8px ${b.color}66;"></div>`
+  ).join('');
+
+  if (shareTemplate === 'ticket') {
+    const dateStr = new Date(s.date).toLocaleDateString('es-MX', { day: '2-digit', month: 'short', year: 'numeric' });
+    return `
+      <div class="receipt-paper w-full h-full rounded-3xl p-5 flex flex-col justify-between shadow-2xl border border-black/10">
+        <div>
+          <div class="text-center border-b-2 border-dashed border-black/25 pb-3">
+            <p class="text-sm font-black tracking-widest">*** PULSOHIIT ***</p>
+            <p class="text-[10px] text-zinc-600 mt-0.5">TICKET DEL ESFUERZO · ${dateStr}</p>
+            <p class="text-[10px] font-bold mt-0.5">${usernameDisplay}</p>
+          </div>
+          <div class="py-3 space-y-1.5 text-[11px] border-b-2 border-dashed border-black/25">
+            <div class="flex justify-between"><span>1x Calentamiento</span><span>OK</span></div>
+            <div class="flex justify-between"><span>${s.intervalsCount}x Intervalo ${m.name}</span><span>N${s.level}</span></div>
+            <div class="flex justify-between"><span>1x Pico (${s.peakLabel || m.rightLabel})</span><span class="font-bold">${s.peakRes}</span></div>
+            <div class="flex justify-between"><span>0x Excusas</span><span>$0.00</span></div>
+            <div class="flex justify-between"><span>Racha actual</span><span>${appState.streak} días 🔥</span></div>
+          </div>
+          <div class="pt-3 flex justify-between text-xs font-black">
+            <span>TOTAL COMPLETADO</span>
+            <span>${s.minutes}:00 MIN</span>
+          </div>
+          <p class="text-[10px] text-center text-zinc-600 mt-2">~${s.kcal} kcal estimadas · ${s.blocksCount} bloques</p>
+        </div>
+        <div class="text-center">
+          <div class="h-7 w-full flex items-center justify-center gap-[2px] opacity-80 my-1">
+            ${Array.from({length: 26}, (_, i) => `<span class="h-full bg-black" style="width:${i % 3 === 0 ? 3 : 1.5}px;"></span>`).join('')}
+          </div>
+          <p class="text-[9px] font-bold tracking-widest text-zinc-600">GRACIAS POR NO RENDIRTE</p>
+        </div>
+      </div>
+    `;
+  }
+
+  if (shareTemplate === 'medal') {
+    return `
+      <div class="w-full h-full rounded-3xl p-5 flex flex-col items-center justify-between text-center border-2"
+        style="background: radial-gradient(circle at 50% 25%, ${lvl.color}40, #09090d 72%); border-color: ${lvl.color}88;">
+        <div class="w-full flex items-center justify-between text-[10px] font-black uppercase tracking-widest">
+          <span class="text-zinc-300">Logro desbloqueado</span>
+          <span style="color:${lvl.color};">${usernameDisplay}</span>
+        </div>
+        <div class="flex flex-col items-center">
+          <div class="w-24 h-24 rounded-full flex flex-col items-center justify-center border-4 shadow-2xl mb-3"
+            style="background: ${lvl.color}; color: ${lvl.textColor}; border-color: rgba(255,255,255,0.45); box-shadow: 0 0 38px ${lvl.color}66;">
+            <span class="text-[9px] font-black uppercase tracking-wider">Nivel</span>
+            <span class="text-4xl font-black leading-none">${s.level}</span>
+          </div>
+          <h3 class="text-xl font-black text-white">${m.name} · ${s.minutes}'</h3>
+          <p class="text-[11px] text-zinc-300 mt-1.5 max-w-[200px] leading-snug">“${lvl.phrase}”</p>
+        </div>
+        <div class="w-full grid grid-cols-3 gap-1.5 bg-black/50 border border-white/10 rounded-2xl p-2.5 text-[10px]">
+          <div><p class="text-zinc-400">Pico</p><p class="font-black text-white text-xs mt-0.5">${s.peakRes}</p></div>
+          <div><p class="text-zinc-400">Energía</p><p class="font-black text-white text-xs mt-0.5">${s.kcal}</p></div>
+          <div><p class="text-zinc-400">Racha</p><p class="font-black text-orange-400 text-xs mt-0.5">${appState.streak}d 🔥</p></div>
+        </div>
+      </div>
+    `;
+  }
+
+  if (shareTemplate === 'poster') {
+    return `
+      <div class="w-full h-full rounded-3xl p-5 flex flex-col justify-between relative overflow-hidden border border-white/15"
+        style="background: linear-gradient(155deg, ${m.gradFrom} 0%, #060609 65%, ${lvl.color}44 100%);">
+        <div class="absolute -right-6 top-16 text-[96px] font-black leading-none text-white/[0.06] pointer-events-none select-none">${s.minutes}'</div>
+        <div class="relative z-10 flex items-center justify-between text-[10px] font-black uppercase tracking-widest text-zinc-200">
+          <span>PulsoHIIT</span>
+          <span>${m.name}</span>
+        </div>
+        <div class="relative z-10 my-auto">
+          <p class="text-[11px] font-black uppercase tracking-[0.22em]" style="color:${lvl.color};">Nivel ${s.level} · ${lvl.name}</p>
+          <p class="text-[54px] font-black text-white leading-[0.95] tracking-tighter mt-1">${s.minutes} MIN</p>
+          <p class="text-sm font-bold text-zinc-200 mt-2">Racha activa de <span class="text-orange-400">${appState.streak} días 🔥</span></p>
+        </div>
+        <div class="relative z-10 flex items-end justify-between border-t border-white/15 pt-3">
+          <div>
+            <p class="text-[9.5px] uppercase tracking-wider text-zinc-400">${s.peakLabel || m.rightLabel} pico</p>
+            <p class="text-xl font-black text-white leading-tight">${s.peakRes}</p>
+          </div>
+          <p class="text-[11px] font-bold text-zinc-300">${usernameDisplay}</p>
+        </div>
+      </div>
+    `;
+  }
+
+  // Plantilla por defecto: 'fire' (Perfil de Fuego con toggle foto gym)
+  const bgStyle = firePhotoBg
+    ? 'background: linear-gradient(160deg, rgba(14,165,233,0.28), rgba(0,0,0,0.68)), radial-gradient(circle at 70% 25%, #334155, #09090b);'
+    : 'background: linear-gradient(180deg, #0b0b10 0%, #000000 100%);';
+
+  return `
+    <div class="w-full h-full rounded-3xl p-5 flex flex-col justify-between border border-white/15 relative overflow-hidden" style="${bgStyle}">
+      <div class="flex items-center justify-between">
+        <div>
+          <p class="text-[10px] font-black uppercase tracking-widest text-sky-400">PulsoHIIT</p>
+          <p class="text-lg font-black text-white leading-tight">${m.name} · ${s.minutes}'</p>
+        </div>
+        <span class="px-2.5 py-1 rounded-xl text-[10.5px] font-black" style="background: ${lvl.color}; color: ${lvl.textColor};">N${s.level}</span>
+      </div>
+
+      <div class="my-auto py-3">
+        <div class="h-24 w-full flex items-end gap-[3px]">
+          ${miniBars}
+        </div>
+        <div class="h-[2px] w-full bg-white/15 mt-1.5 rounded-full"></div>
+      </div>
+
+      <div class="flex items-end justify-between">
+        <div>
+          <p class="text-[10px] text-zinc-400 uppercase font-bold">${s.peakLabel || m.rightLabel} pico</p>
+          <p class="text-2xl font-black text-white tabular-nums leading-tight">${s.peakRes}</p>
+          <p class="text-[10px] text-zinc-400 mt-0.5">${usernameDisplay}</p>
+        </div>
+        <div class="text-right">
+          <p class="text-[10px] text-zinc-400 uppercase font-bold">Racha</p>
+          <p class="text-2xl font-black text-orange-400 tabular-nums leading-tight">${appState.streak}d 🔥</p>
+          <p class="text-[10px] text-zinc-400 mt-0.5">~${s.kcal} kcal</p>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderPostWorkoutScreen() {
+  if (!lastCompletedSession) {
+    return `<div class="p-6 text-center"><p class="text-zinc-400">No hay sesión reciente.</p><button onclick="navigateTab('train')" class="mt-4 px-4 py-2 bg-white text-black rounded-xl text-xs font-bold">Ir a entrenar</button></div>`;
+  }
+  const s = lastCompletedSession;
+  const m = MACHINES[s.machine] || MACHINES.bicicleta;
+  const aspectClass = shareFormat === '9:16' ? 'aspect-[9/14]' : 'aspect-[4/5]';
+
+  if (!Array.isArray(appState.stats.usedTemplates)) appState.stats.usedTemplates = [];
+  if (!appState.stats.usedTemplates.includes(shareTemplate)) {
+    appState.stats.usedTemplates.push(shareTemplate);
+    syncUnlockedAchievements(true);
+  }
+
+  const newAchBanner = (s.newAchievements && s.newAchievements.length > 0) ? `
+    <button onclick="openAchievementsView()" class="trophy-pop w-full mb-4 bg-amber-400/12 border border-amber-400/40 rounded-2xl p-3 flex items-center gap-3 text-left">
+      <div class="w-10 h-10 rounded-xl bg-amber-400/20 flex items-center justify-center text-xl flex-shrink-0">🏆</div>
+      <div class="flex-1 min-w-0">
+        <p class="text-[10px] font-black uppercase tracking-wider text-amber-300">
+          ${s.newAchievements.length === 1 ? '¡Nuevo logro desbloqueado!' : `¡${s.newAchievements.length} logros desbloqueados!`}
+        </p>
+        <p class="text-xs font-bold text-white truncate">${s.newAchievements.map(a => a.title).join(' · ')}</p>
+      </div>
+      <span class="text-xs text-amber-300 font-bold">Ver →</span>
+    </button>
+  ` : '';
+
+  const curAdj = Number(appState.profile.fitnessAdjust) || 0;
+  const nextPreview = getAdaptedMetrics(s.machine, s.level, 'work');
+  const feedbackAnswered = s.calibrationAnswer;
+
+  const tplButtons = [
+    { id: 'fire', label: 'Fuego' },
+    { id: 'ticket', label: 'Ticket' },
+    { id: 'medal', label: 'Medalla' },
+    { id: 'poster', label: 'Póster' }
+  ].map(t => `
+    <button onclick="setShareTemplate('${t.id}')" class="btn-press py-2 rounded-xl text-[11px] font-bold border transition ${shareTemplate === t.id ? 'bg-white text-black border-white' : 'bg-[#141417] text-zinc-400 border-[#26262B]'}">${t.label}</button>
+  `).join('');
+
+  return `
+    <div class="px-5 pt-5 pb-8 animate-fade-up">
+      <div class="text-center mb-4 relative">
+        <button onclick="launchConfetti(100)" class="btn-press absolute right-0 top-0 w-9 h-9 rounded-full bg-[#141417] border border-[#26262B] flex items-center justify-center text-base" title="Repetir confeti">🎉</button>
+        <span class="inline-block px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-400 text-[10.5px] font-extrabold border border-emerald-500/30 mb-2">¡SESIÓN COMPLETADA!</span>
+        <h1 class="text-2xl font-black text-white">¡Entrenamiento completado!</h1>
+      </div>
+
+      <!-- 4 métricas clave -->
+      <div class="grid grid-cols-4 gap-2 mb-4">
+        <div class="bg-[#141417] border border-[#26262B] rounded-2xl p-2.5 text-center">
+          <p class="text-[9px] text-zinc-400 uppercase font-bold">Tiempo</p>
+          <p class="text-sm font-black text-white tabular-nums mt-0.5">${s.minutes}'</p>
+        </div>
+        <div class="bg-[#141417] border border-[#26262B] rounded-2xl p-2.5 text-center">
+          <p class="text-[9px] text-zinc-400 uppercase font-bold">Pico</p>
+          <p class="text-sm font-black text-white tabular-nums mt-0.5">${s.peakRes || '—'}</p>
+        </div>
+        <div class="bg-[#141417] border border-[#26262B] rounded-2xl p-2.5 text-center">
+          <p class="text-[9px] text-zinc-400 uppercase font-bold">Bloques</p>
+          <p class="text-sm font-black text-white tabular-nums mt-0.5">${s.blocksCount}</p>
+        </div>
+        <div class="bg-[#141417] border border-[#26262B] rounded-2xl p-2.5 text-center">
+          <p class="text-[9px] text-zinc-400 uppercase font-bold">Racha</p>
+          <p class="text-sm font-black text-orange-400 tabular-nums mt-0.5">${appState.streak}d 🔥</p>
+        </div>
+      </div>
+
+      ${newAchBanner}
+
+      <!-- Auto-calibración post-entreno en 1 toque -->
+      <div class="bg-[#141417] border border-[#26262B] rounded-3xl p-4 mb-5">
+        <div class="flex items-center justify-between gap-2 mb-1">
+          <p class="text-xs font-extrabold text-white">¿Cómo sentiste la resistencia?</p>
+          <span class="text-[10px] font-bold text-sky-400 tabular-nums">Auto: ${curAdj > 0 ? '+' + curAdj : curAdj}</span>
+        </div>
+        <p class="text-[11px] text-zinc-400 mb-3">
+          ${feedbackAnswered
+            ? `Listo: tu próxima sesión de ${m.name} N${s.level} se ajustó a <strong class="text-white">${nextPreview.rightVal}</strong> (${nextPreview.leftVal}).`
+            : '1 toque y recalibramos automáticamente tu próxima rutina.'}
+        </p>
+        <div class="grid grid-cols-3 gap-2">
+          <button onclick="answerResistanceFeedback('easy')" class="btn-press py-2.5 px-2 rounded-2xl border text-xs font-bold flex flex-col items-center gap-0.5 ${feedbackAnswered === 'easy' ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200' : 'bg-[#0d0d10] border-[#26262B] text-zinc-300'}">
+            <span class="text-base leading-none">😌</span><span class="text-[11px]">Fácil</span>
+          </button>
+          <button onclick="answerResistanceFeedback('just')" class="btn-press py-2.5 px-2 rounded-2xl border text-xs font-bold flex flex-col items-center gap-0.5 ${feedbackAnswered === 'just' ? 'bg-sky-500/20 border-sky-400 text-sky-200' : 'bg-[#0d0d10] border-[#26262B] text-zinc-300'}">
+            <span class="text-base leading-none">👌</span><span class="text-[11px]">Justa</span>
+          </button>
+          <button onclick="answerResistanceFeedback('hard')" class="btn-press py-2.5 px-2 rounded-2xl border text-xs font-bold flex flex-col items-center gap-0.5 ${feedbackAnswered === 'hard' ? 'bg-orange-500/20 border-orange-400 text-orange-200' : 'bg-[#0d0d10] border-[#26262B] text-zinc-300'}">
+            <span class="text-base leading-none">🥵</span><span class="text-[11px]">Muy pesada</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Controles de las 4 plantillas instagrameables -->
+      <div class="flex items-center justify-between mb-2.5">
+        <p class="text-xs font-extrabold text-white">Comparte tu logro</p>
+        <div class="inline-flex bg-[#141417] border border-[#26262B] rounded-xl p-0.5 gap-0.5">
+          <button onclick="setShareFormat('9:16')" class="px-2.5 py-1 rounded-lg text-[10px] font-bold ${shareFormat === '9:16' ? 'bg-white text-black' : 'text-zinc-400'}">9:16</button>
+          <button onclick="setShareFormat('4:5')" class="px-2.5 py-1 rounded-lg text-[10px] font-bold ${shareFormat === '4:5' ? 'bg-white text-black' : 'text-zinc-400'}">4:5</button>
+        </div>
+      </div>
+      <div class="grid grid-cols-4 gap-1.5 mb-3">${tplButtons}</div>
+
+      ${shareTemplate === 'fire' ? `
+        <button onclick="toggleFirePhotoBg()" class="btn-press w-full mb-3 py-2 rounded-xl bg-[#141417] border border-[#26262B] text-[11px] font-bold text-zinc-300">
+          ${firePhotoBg ? '✓ Fondo foto gym (simulado)' : '📷 Probar con foto de gimnasio de fondo'}
+        </button>
+      ` : ''}
+
+      <!-- Vista previa de la tarjeta elegida -->
+      <div class="w-full max-w-[270px] mx-auto ${aspectClass} mb-4">
+        ${buildShareCardHTML(s)}
+      </div>
+
+      <!-- Descarga PNG real + redes -->
+      <button onclick="downloadSharePNG()" class="btn-press w-full py-3 rounded-2xl bg-white text-black text-xs font-black mb-2.5">
+        ⬇ Descargar PNG (${shareFormat})
+      </button>
+      <div class="grid grid-cols-4 gap-1.5 mb-4">
+        <button onclick="shareSocial('Instagram')" class="btn-press py-2 rounded-xl bg-gradient-to-tr from-amber-500/20 to-pink-500/20 border border-pink-500/30 text-[10px] font-bold text-pink-200">Instagram</button>
+        <button onclick="shareSocial('WhatsApp')" class="btn-press py-2 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-[10px] font-bold text-emerald-300">WhatsApp</button>
+        <button onclick="shareSocial('Facebook')" class="btn-press py-2 rounded-xl bg-blue-500/15 border border-blue-500/30 text-[10px] font-bold text-blue-300">Facebook</button>
+        <button onclick="shareSocial('X')" class="btn-press py-2 rounded-xl bg-[#141417] border border-[#2d2d36] text-[10px] font-bold text-zinc-200">X</button>
+      </div>
+      <button onclick="navigateTab('train')" class="btn-press w-full py-2.5 rounded-xl bg-[#141417] border border-[#26262B] text-xs font-bold text-zinc-300">
+        Volver a Entrenar
+      </button>
+    </div>
+  `;
+}
+
+function answerResistanceFeedback(choice) {
+  if (!lastCompletedSession) return;
+  const prevChoice = lastCompletedSession.calibrationAnswer;
+  if (prevChoice === 'easy') appState.profile.fitnessAdjust = Math.max(-2, appState.profile.fitnessAdjust - 1);
+  if (prevChoice === 'hard') appState.profile.fitnessAdjust = Math.min(2, appState.profile.fitnessAdjust + 1);
+
+  if (choice === 'easy') {
+    appState.profile.fitnessAdjust = Math.min(2, (Number(appState.profile.fitnessAdjust) || 0) + 1);
+    appState.stats.answeredEasy = true;
+    showToast('Recalibrado: subimos +1 la próxima sesión', 'success');
+  } else if (choice === 'hard') {
+    appState.profile.fitnessAdjust = Math.max(-2, (Number(appState.profile.fitnessAdjust) || 0) - 1);
+    appState.stats.answeredHard = true;
+    showToast('Recalibrado: bajamos -1 para cuidarte', 'warn');
+  } else {
+    showToast('¡Exacto! Mantenemos tu ajuste actual', 'success');
+  }
+
+  if (!prevChoice) appState.stats.calibrationCount = (appState.stats.calibrationCount || 0) + 1;
+  lastCompletedSession.calibrationAnswer = choice;
+  saveState();
+  const newly = syncUnlockedAchievements(true);
+  if (newly.length > 0 && Array.isArray(lastCompletedSession.newAchievements)) {
+    lastCompletedSession.newAchievements.push(...newly);
+  }
+  renderScreen();
+}
+
+function setShareFormat(fmt) { shareFormat = fmt; renderScreen(); }
+function setShareTemplate(tpl) {
+  shareTemplate = tpl;
+  if (!Array.isArray(appState.stats.usedTemplates)) appState.stats.usedTemplates = [];
+  if (!appState.stats.usedTemplates.includes(tpl)) {
+    appState.stats.usedTemplates.push(tpl);
+    syncUnlockedAchievements(false);
+  }
+  renderScreen();
+}
+function toggleFirePhotoBg() { firePhotoBg = !firePhotoBg; renderScreen(); }
+
+function shareSocial(network) {
+  appState.stats.sharesCount = (appState.stats.sharesCount || 0) + 1;
+  if (!Array.isArray(appState.stats.sharedNetworks)) appState.stats.sharedNetworks = [];
+  if (!appState.stats.sharedNetworks.includes(network)) appState.stats.sharedNetworks.push(network);
+  saveState();
+  syncUnlockedAchievements(false);
+  showToast(`Share Intent Android → ${network} (${shareFormat})`, 'success');
+}
+
+// Exporta una imagen PNG real en Canvas de alta resolución
+function downloadSharePNG() {
+  if (!lastCompletedSession) return;
+  try {
+    const s = lastCompletedSession;
+    const m = MACHINES[s.machine] || MACHINES.bicicleta;
+    const lvl = LEVELS[s.level] || LEVELS[3];
+    const w = 1080;
+    const h = shareFormat === '9:16' ? 1680 : 1350;
+    const canvas = document.createElement('canvas');
+    canvas.width = w; canvas.height = h;
+    const ctx = canvas.getContext('2d');
+
+    if (shareTemplate === 'ticket') {
+      ctx.fillStyle = '#f6f4ee';
+      ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = '#161618';
+      ctx.font = 'bold 54px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('*** PULSOHIIT ***', w / 2, 170);
+      ctx.font = '32px monospace';
+      ctx.fillText(`@${appState.profile.username || 'invitado'}`, w / 2, 235);
+      ctx.textAlign = 'left';
+      ctx.font = '38px monospace';
+      ctx.fillText(`1x Calentamiento ............ OK`, 90, 390);
+      ctx.fillText(`${s.intervalsCount}x ${m.name} ............ N${s.level}`, 90, 470);
+      ctx.fillText(`1x Pico (${s.peakLabel || m.rightLabel}) ... ${s.peakRes}`, 90, 550);
+      ctx.fillText(`0x Excusas .............. $0.00`, 90, 630);
+      ctx.fillText(`Racha actual ........... ${appState.streak} días`, 90, 710);
+      ctx.font = 'bold 48px monospace';
+      ctx.fillText(`TOTAL: ${s.minutes}:00 MIN`, 90, 860);
+      ctx.textAlign = 'center';
+      ctx.font = 'bold 34px monospace';
+      ctx.fillText('GRACIAS POR NO RENDIRTE', w / 2, h - 130);
+    } else {
+      const grad = ctx.createLinearGradient(0, 0, w, h);
+      grad.addColorStop(0, m.gradFrom);
+      grad.addColorStop(0.55, '#070709');
+      grad.addColorStop(1, '#000000');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, w, h);
+
+      ctx.fillStyle = '#38BDF8';
+      ctx.font = 'bold 36px Inter, sans-serif';
+      ctx.fillText('PULSOHIIT', 84, 120);
+
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = '900 84px Inter, sans-serif';
+      ctx.fillText(`${m.name} · ${s.minutes}'`, 84, 220);
+
+      ctx.fillStyle = lvl.color;
+      ctx.font = '800 42px Inter, sans-serif';
+      ctx.fillText(`NIVEL ${s.level} · ${lvl.name.toUpperCase()}`, 84, 286);
+
+      // Barras cromáticas en PNG
+      const blocks = s.blocks || [];
+      const barAreaW = w - 168;
+      const barAreaH = 420;
+      const barTop = Math.round(h * 0.42);
+      const gap = 10;
+      const bw = Math.max(8, (barAreaW - gap * (blocks.length - 1)) / Math.max(1, blocks.length));
+      blocks.forEach((b, i) => {
+        const bh = (b.heightPct / 100) * barAreaH;
+        ctx.fillStyle = b.color;
+        ctx.fillRect(84 + i * (bw + gap), barTop + (barAreaH - bh), bw, bh);
+      });
+
+      ctx.fillStyle = '#a1a1aa';
+      ctx.font = 'bold 30px Inter, sans-serif';
+      ctx.fillText((s.peakLabel || m.rightLabel).toUpperCase() + ' PICO', 84, h - 220);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = '900 66px Inter, sans-serif';
+      ctx.fillText(`${s.peakRes}`, 84, h - 140);
+
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#a1a1aa';
+      ctx.font = 'bold 30px Inter, sans-serif';
+      ctx.fillText('RACHA', w - 84, h - 220);
+      ctx.fillStyle = '#FB923C';
+      ctx.font = '900 66px Inter, sans-serif';
+      ctx.fillText(`${appState.streak}d 🔥`, w - 84, h - 140);
+
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#d4d4d8';
+      ctx.font = 'bold 32px Inter, sans-serif';
+      ctx.fillText(`@${appState.profile.username || 'invitado'}`, 84, h - 72);
+    }
+
+    const link = document.createElement('a');
+    link.download = `pulsohiit_${s.machine}_${s.minutes}min.png`;
+    link.href = canvas.toDataURL('image/png');
+    link.click();
+    showToast('PNG descargado en alta resolución', 'success');
+  } catch (e) {
+    showToast('No se pudo exportar PNG en este entorno', 'warn');
+  }
+}
+
+/* ============================================================================
+   17. PANTALLA 6: PROGRESO (RESUMEN + GALERÍA DE 100 LOGROS)
+============================================================================ */
+function renderProgressScreen() {
+  const allAch = getAllEvaluatedAchievements();
+  const unlockedCount = allAch.filter(a => a.unlocked).length;
+
+  const subTabsHtml = `
+    <div class="flex bg-[#141417] border border-[#26262B] rounded-2xl p-1 gap-1 mb-4">
+      <button onclick="setProgressSubTab('summary')" class="btn-press flex-1 py-2 rounded-xl text-xs font-bold ${progressSubTab === 'summary' ? 'bg-white text-black' : 'text-zinc-400'}">Resumen</button>
+      <button onclick="setProgressSubTab('achievements')" class="btn-press flex-1 py-2 rounded-xl text-xs font-bold tabular-nums ${progressSubTab === 'achievements' ? 'bg-amber-400 text-[#121212]' : 'text-zinc-400'}">🏆 Logros (${unlockedCount}/100)</button>
+    </div>
+  `;
+
+  if (progressSubTab === 'achievements') {
+    const pctTotal = Math.round((unlockedCount / 100) * 100);
+    const filterKeys = [
+      { id: 'all', label: 'Todos (100)' },
+      { id: 'unlocked', label: `Logrados (${unlockedCount})` },
+      ...Object.entries(ACH_CATS).map(([k, v]) => ({ id: k, label: v.label }))
+    ];
+    const filtersHtml = filterKeys.map(f => `
+      <button onclick="setAchCategory('${f.id}')" class="px-3 py-1.5 rounded-full text-[11px] font-bold whitespace-nowrap border transition ${achCategoryFilter === f.id ? 'bg-white text-black border-white' : 'bg-[#141417] text-zinc-400 border-[#26262B]'}">${f.label}</button>
+    `).join('');
+
+    const visible = allAch.filter(a => achCategoryFilter === 'all' ? true : (achCategoryFilter === 'unlocked' ? a.unlocked : a.cat === achCategoryFilter));
+    const gridHtml = visible.length > 0 ? visible.map(a => {
+      const catMeta = ACH_CATS[a.cat] || { color: '#0EA5E9' };
+      return `
+        <button onclick="showAchievementModal('${a.id}')" class="btn-press text-left rounded-2xl p-3 border flex flex-col justify-between min-h-[118px] ${a.unlocked ? 'bg-[#141417] border-amber-400/45' : 'bg-[#0d0d10] border-[#222229]'}">
+          <div class="flex items-start justify-between gap-2">
+            <span class="text-2xl leading-none ${a.unlocked ? '' : 'grayscale opacity-45'}">${a.icon}</span>
+            <span class="text-[9px] font-black uppercase px-1.5 py-0.5 rounded-md tabular-nums ${a.unlocked ? 'bg-emerald-500/15 text-emerald-400' : 'bg-zinc-900 text-zinc-500'}">${a.unlocked ? '✓' : `${a.pct}%`}</span>
+          </div>
+          <div class="mt-2">
+            <p class="text-[11.5px] font-extrabold leading-tight ${a.unlocked ? 'text-white' : 'text-zinc-300'}">${a.title}</p>
+            <p class="text-[10px] text-zinc-500 leading-snug mt-0.5">${a.desc}</p>
+          </div>
+          <div class="w-full h-1.5 rounded-full bg-[#1e1e24] overflow-hidden mt-2">
+            <div class="h-full rounded-full" style="width: ${a.pct}%; background: ${a.unlocked ? '#22C55E' : catMeta.color};"></div>
+          </div>
+        </button>
+      `;
+    }).join('') : `<div class="col-span-2 bg-[#141417] border border-dashed border-[#26262B] rounded-2xl p-6 text-center text-xs text-zinc-400">Aún no tienes logros en esta categoría.</div>`;
+
+    return `
+      <div class="px-5 pt-5 pb-6 animate-fade-up">
+        <h1 class="text-2xl font-extrabold text-white tracking-tight mb-3">Tu progreso</h1>
+        ${subTabsHtml}
+        <div class="bg-gradient-to-br from-amber-400/15 via-[#141417] to-[#141417] border border-amber-400/35 rounded-3xl p-4 mb-4">
+          <div class="flex items-center justify-between mb-2">
+            <div>
+              <p class="text-[10px] font-black uppercase tracking-wider text-amber-300">Colección de logros</p>
+              <p class="text-2xl font-black text-white tabular-nums leading-tight">${unlockedCount} <span class="text-sm font-bold text-zinc-400">/ 100</span></p>
+            </div>
+            <div class="w-12 h-12 rounded-2xl bg-amber-400/20 border border-amber-400/40 flex items-center justify-center text-2xl">🏆</div>
+          </div>
+          <div class="w-full h-2.5 bg-[#0d0d10] rounded-full overflow-hidden">
+            <div class="h-full rounded-full bg-gradient-to-r from-amber-400 via-orange-400 to-emerald-400" style="width: ${Math.max(3, pctTotal)}%;"></div>
+          </div>
+          <p class="text-[11px] text-zinc-400 mt-2">Toca cualquier medalla para ver su detalle y progreso.</p>
+        </div>
+        <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-2 mb-3">${filtersHtml}</div>
+        <div class="grid grid-cols-2 gap-2.5">${gridHtml}</div>
+      </div>
+    `;
+  }
+
+  const days = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+  const todayIdx = (new Date().getDay() + 6) % 7;
+  const totalWeekMin = appState.weeklyMinutes.reduce((a, b) => a + b, 0);
+  const maxMin = Math.max(25, ...appState.weeklyMinutes);
+
+  const nextUp = allAch.filter(a => !a.unlocked).sort((a, b) => b.pct - a.pct).slice(0, 3);
+  const nextUpHtml = nextUp.map(a => {
+    const catMeta = ACH_CATS[a.cat] || { color: '#0EA5E9' };
+    return `
+      <button onclick="showAchievementModal('${a.id}')" class="w-full flex items-center gap-3 text-left py-2 border-b border-[#222229] last:border-b-0">
+        <span class="text-xl flex-shrink-0 grayscale opacity-75">${a.icon}</span>
+        <div class="flex-1 min-w-0">
+          <div class="flex items-center justify-between gap-2">
+            <p class="text-xs font-bold text-white truncate">${a.title}</p>
+            <span class="text-[10px] font-bold tabular-nums text-zinc-400">${a.cur}/${a.target}</span>
+          </div>
+          <div class="w-full h-1.5 bg-[#1e1e24] rounded-full overflow-hidden mt-1">
+            <div class="h-full rounded-full" style="width: ${a.pct}%; background: ${catMeta.color};"></div>
+          </div>
+        </div>
+      </button>
+    `;
+  }).join('');
+
+  const weekBars = appState.weeklyMinutes.map((min, i) => {
+    const hPct = Math.round((min / maxMin) * 100);
+    const isToday = i === todayIdx;
+    return `
+      <div class="flex-1 flex flex-col items-center gap-1.5">
+        <span class="text-[9px] font-bold tabular-nums ${min > 0 ? 'text-zinc-300' : 'text-transparent'}">${min}'</span>
+        <div class="w-full h-24 bg-[#1c1c21] rounded-xl flex items-end p-1 ${isToday ? 'ring-1 ring-sky-400/50' : ''}">
+          <div class="w-full rounded-lg transition-all" style="height: ${Math.max(min > 0 ? 14 : 4, hPct)}%; background: ${min > 0 ? (isToday ? '#38BDF8' : '#0EA5E9') : '#26262B'};"></div>
+        </div>
+        <span class="text-[10px] font-semibold ${isToday ? 'text-sky-400' : 'text-zinc-400'}">${days[i]}</span>
+      </div>
+    `;
+  }).join('');
+
+  const historyList = appState.history.length > 0 ? appState.history.map(item => {
+    const m = MACHINES[item.machine] || MACHINES.bicicleta;
+    const lvl = LEVELS[item.level] || LEVELS[2];
+    return `
+      <div class="bg-[#141417] border border-[#26262B] rounded-2xl p-3.5 flex items-center gap-3">
+        <div class="w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0 font-black text-base tabular-nums" style="background: ${lvl.color}; color: ${lvl.textColor};">N${lvl.num}</div>
+        <div class="flex-1 min-w-0">
+          <p class="text-sm font-bold text-white">${m.name} · ${item.minutes} min</p>
+          <p class="text-[11px] text-zinc-400 tabular-nums">${item.kcal} kcal · Pico ${item.peakRes || '—'} · ${formatRelativeDate(item.date)}</p>
+        </div>
+      </div>
+    `;
+  }).join('') : `
+    <div class="bg-[#141417] border border-dashed border-[#26262B] rounded-2xl p-6 text-center">
+      <p class="text-xs font-semibold text-zinc-300">Aún no tienes sesiones registradas</p>
+      <p class="text-[11px] text-zinc-500 mt-1">Completa tu primer entrenamiento HIIT para ver tu historial aquí.</p>
+    </div>
+  `;
+
+  return `
+    <div class="px-5 pt-5 pb-6 animate-fade-up">
+      <h1 class="text-2xl font-extrabold text-white tracking-tight mb-3">Tu progreso</h1>
+      ${subTabsHtml}
+      <div class="grid grid-cols-3 gap-2.5 mb-4">
+        <div class="bg-[#141417] border border-[#26262B] rounded-2xl p-3 text-center">
+          <p class="text-[10px] text-zinc-400 font-semibold uppercase">Racha</p>
+          <p class="text-xl font-black text-orange-400 tabular-nums mt-0.5">${appState.streak}d</p>
+        </div>
+        <div class="bg-[#141417] border border-[#26262B] rounded-2xl p-3 text-center">
+          <p class="text-[10px] text-zinc-400 font-semibold uppercase">Semana</p>
+          <p class="text-xl font-black text-white tabular-nums mt-0.5">${totalWeekMin}'</p>
+        </div>
+        <div class="bg-[#141417] border border-[#26262B] rounded-2xl p-3 text-center">
+          <p class="text-[10px] text-zinc-400 font-semibold uppercase">Sesiones</p>
+          <p class="text-xl font-black text-white tabular-nums mt-0.5">${appState.history.length}</p>
+        </div>
+      </div>
+      <div class="bg-[#141417] border border-amber-400/25 rounded-3xl p-4 mb-4">
+        <div class="flex items-center justify-between mb-1">
+          <p class="text-xs font-extrabold text-white">🏆 Próximos logros</p>
+          <button onclick="setProgressSubTab('achievements')" class="text-[10px] font-bold text-amber-300">Ver los 100 →</button>
+        </div>
+        <div>${nextUpHtml}</div>
+      </div>
+      <div class="bg-[#141417] border border-[#26262B] rounded-3xl p-4 mb-5">
+        <div class="flex items-center justify-between mb-2">
+          <p class="text-xs font-bold text-white">Minutos de esta semana</p>
+          <span class="text-[10px] font-semibold text-zinc-400 tabular-nums">${totalWeekMin} min total</span>
+        </div>
+        <div class="flex items-end gap-2">${weekBars}</div>
+      </div>
+      <div class="flex items-center justify-between mb-2.5">
+        <p class="text-xs font-semibold text-zinc-400 uppercase tracking-wider">Historial reciente</p>
+        <span class="text-[10px] font-semibold text-zinc-500 tabular-nums">${appState.history.length} ${appState.history.length === 1 ? 'sesión' : 'sesiones'}</span>
+      </div>
+      <div class="flex flex-col gap-2.5">${historyList}</div>
+    </div>
+  `;
+}
+
+function openAchievementsView() { progressSubTab = 'achievements'; navigateTab('progress'); }
+function setProgressSubTab(tab) { progressSubTab = tab; renderScreen(); }
+function setAchCategory(cat) { achCategoryFilter = cat; renderScreen(); }
+function showAchievementModal(id) {
+  const item = getAllEvaluatedAchievements().find(a => a.id === id);
+  if (!item) return;
+  const catMeta = ACH_CATS[item.cat] || { label: item.cat, color: '#0EA5E9' };
+  openModal(`
+    <div class="text-center">
+      <div class="w-16 h-16 rounded-2xl mx-auto flex items-center justify-center text-3xl mb-3 border ${item.unlocked ? 'border-amber-400/60 bg-amber-400/15' : 'border-[#26262B] bg-[#1c1c21] grayscale opacity-60'}">${item.icon}</div>
+      <span class="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider mb-2" style="background:${catMeta.color}22; color:${catMeta.color}; border:1px solid ${catMeta.color}44;">
+        ${catMeta.label} · ${item.unlocked ? 'Desbloqueado' : 'En progreso'}
+      </span>
+      <h3 class="text-lg font-extrabold text-white">${item.title}</h3>
+      <p class="text-xs text-zinc-400 mt-1 mb-4">${item.desc}</p>
+      <div class="bg-[#0d0d10] border border-[#26262B] rounded-2xl p-3 mb-4">
+        <div class="flex justify-between text-[11px] font-bold mb-1.5 tabular-nums">
+          <span class="text-zinc-400">Progreso</span>
+          <span style="color:${item.unlocked ? '#22C55E' : catMeta.color};">${item.cur} / ${item.target} (${item.pct}%)</span>
+        </div>
+        <div class="w-full h-2 rounded-full bg-[#1e1e24] overflow-hidden">
+          <div class="h-full rounded-full" style="width:${item.pct}%; background:${item.unlocked ? '#22C55E' : catMeta.color};"></div>
+        </div>
+      </div>
+      <button onclick="closeModal()" class="btn-press w-full py-2.5 rounded-xl bg-white text-black text-xs font-extrabold">Cerrar</button>
+    </div>
+  `);
+}
+
+/* ============================================================================
+   18. PANTALLA 7: APRENDE HIIT (GRÁFICA CORAL-NARANJA vs CIAN SÓLIDA)
+============================================================================ */
+function renderLearnScreen() {
+  const tabs = [
+    { id: 'what', label: '¿Qué es?' },
+    { id: 'origins', label: 'Orígenes' },
+    { id: 'benefits', label: 'Ventajas' },
+    { id: 'machines', label: 'Máquinas' }
+  ];
+  const tabsHtml = tabs.map(t => `
+    <button onclick="setLearnTab('${t.id}')" class="btn-press flex-1 py-2 rounded-xl text-[11px] font-bold transition ${learnTab === t.id ? 'bg-white text-black' : 'text-zinc-400'}">${t.label}</button>
+  `).join('');
+
+  let body = '';
+  if (learnTab === 'what') {
+    const fcMax = getTanakaMaxHR(appState.profile.age);
+    body = `
+      <div class="bg-[#141417] border border-[#26262B] rounded-3xl p-4 mb-4">
+        <h2 class="text-sm font-extrabold text-white mb-1">HIIT vs. Cardio continuo</h2>
+        <p class="text-[11.5px] text-zinc-400 leading-relaxed mb-3">El HIIT alterna picos de alta intensidad con pausas activas, logrando más estímulo en menos tiempo.</p>
+
+        <!-- Gráfica SVG limpia: Cardio continuo como línea sólida continua (#38BDF8) y HIIT en coral-naranja (#FF5C38) -->
+        <div class="bg-[#09090d] border border-[#222229] rounded-2xl p-3">
+          <svg viewBox="0 0 320 140" class="w-full h-auto overflow-visible">
+            <!-- Guías horizontales -->
+            <line x1="36" y1="24" x2="310" y2="24" stroke="#22222a" stroke-dasharray="3 3"/>
+            <line x1="36" y1="68" x2="310" y2="68" stroke="#22222a" stroke-dasharray="3 3"/>
+            <line x1="36" y1="112" x2="310" y2="112" stroke="#22222a" stroke-dasharray="3 3"/>
+            <!-- Etiquetas eje Y -->
+            <text x="4" y="27" fill="#71717a" font-size="9" font-weight="700">Alta</text>
+            <text x="4" y="71" fill="#71717a" font-size="9" font-weight="700">Mod.</text>
+            <text x="4" y="115" fill="#71717a" font-size="9" font-weight="700">Baja</text>
+            <!-- Cardio continuo: línea sólida continua (Cian brillante) -->
+            <line x1="36" y1="74" x2="310" y2="74" stroke="#38BDF8" stroke-width="3" stroke-linecap="round"/>
+            <!-- HIIT: curva de picos y valles (Coral-Naranja vibrante) -->
+            <polyline fill="none" stroke="#FF5C38" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"
+              points="36,108 62,106 76,28 98,28 112,96 138,96 152,22 174,22 188,98 214,98 228,18 250,18 264,100 288,108 310,112"/>
+          </svg>
+        </div>
+
+        <!-- Leyenda inferior fuera de la gráfica (alto contraste y accesible) -->
+        <div class="flex items-center justify-center gap-5 mt-3 text-[11px] font-bold">
+          <div class="flex items-center gap-2">
+            <span class="w-4 h-1 rounded-full bg-[#FF5C38]"></span>
+            <span class="text-zinc-200">HIIT (intervalos)</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="w-4 h-1 rounded-full bg-[#38BDF8]"></span>
+            <span class="text-zinc-200">Cardio continuo</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-[#141417] border border-[#26262B] rounded-2xl p-4">
+        <p class="text-xs font-extrabold text-white mb-1">¿Por qué nos guiamos por resistencia y RPM?</p>
+        <p class="text-[11.5px] text-zinc-400 leading-relaxed">
+          No todos tienen reloj cardíaco. En PulsoHIIT controlas directamente la máquina y calibramos según tus <strong class="text-white">${appState.profile.age} años</strong> (referencia educativa Tanaka FCmáx: <strong class="text-sky-400">${fcMax} BPM</strong>).
+        </p>
+      </div>
+    `;
+  } else if (learnTab === 'origins') {
+    body = `
+      <div class="space-y-3">
+        ${[
+          { yr: '1930s', title: 'Woldemar Gerschler y Herbert Reindell', desc: 'Sistematizan el entrenamiento por intervalos en Alemania midiendo pausas según la recuperación del pulso.' },
+          { yr: '1960s', title: 'Per-Olof Åstrand', desc: 'Demuestra en Suecia cómo los intervalos cortos de alta exigencia permiten sostener más trabajo intenso sin colapsar.' },
+          { yr: '1996', title: 'Estudio de Izumi Tabata', desc: 'Populariza en Japón los protocolos supramáximos con mejoras simultáneas en capacidad aeróbica y anaeróbica.' },
+          { yr: 'Hoy', title: 'HIIT guiado por consola', desc: 'Protocolos accesibles en bicicleta, caminadora y elíptica que se adaptan a tu edad y nivel en 10 a 25 minutos.' }
+        ].map(it => `
+          <div class="bg-[#141417] border border-[#26262B] rounded-2xl p-4 flex gap-3.5 items-start">
+            <span class="px-2.5 py-1 rounded-xl bg-sky-500/15 border border-sky-400/35 text-sky-300 text-[11px] font-black tabular-nums flex-shrink-0">${it.yr}</span>
+            <div>
+              <h3 class="text-xs font-extrabold text-white">${it.title}</h3>
+              <p class="text-[11px] text-zinc-400 leading-relaxed mt-1">${it.desc}</p>
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    `;
+  } else if (learnTab === 'benefits') {
+    body = `
+      <div class="grid grid-cols-2 gap-2.5">
+        ${[
+          { icon: '⏱️', title: 'Eficiencia real', desc: 'Grandes resultados en sesiones de 10 a 25 min.' },
+          { icon: '🫀', title: 'Mejor VO2máx', desc: 'Fortalece tu corazón y capacidad pulmonar.' },
+          { icon: '🔥', title: 'Gasto posterior', desc: 'Tu metabolismo sigue activo después de terminar.' },
+          { icon: '🦵', title: 'Opción sin impacto', desc: 'Bici y elíptica cuidan rodillas y tobillos.' }
+        ].map(b => `
+          <div class="bg-[#141417] border border-[#26262B] rounded-2xl p-3.5">
+            <span class="text-2xl">${b.icon}</span>
+            <h3 class="text-xs font-extrabold text-white mt-2">${b.title}</h3>
+            <p class="text-[10.5px] text-zinc-400 mt-1 leading-snug">${b.desc}</p>
+          </div>
+        `).join('')}
+      </div>
+    `;
+  } else {
+    body = `
+      <div class="space-y-3">
+        ${Object.values(MACHINES).map(m => `
+          <div class="bg-[#141417] border border-[#26262B] rounded-2xl p-4 flex items-center gap-3.5">
+            <div class="w-12 h-12 rounded-2xl bg-[#0d0d10] border border-[#26262B] flex items-center justify-center flex-shrink-0 scale-75">${getMachineIcon(m.id)}</div>
+            <div>
+              <h3 class="text-xs font-extrabold text-white">${m.name} <span class="text-zinc-500 font-semibold">· ${m.leftLabel} / ${m.rightLabel}</span></h3>
+              <p class="text-[11px] text-zinc-400 leading-relaxed mt-1">${m.tip}</p>
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    `;
+  }
+
+  return `
+    <div class="px-5 pt-5 pb-6 animate-fade-up">
+      <h1 class="text-2xl font-extrabold text-white tracking-tight mb-1">Aprende HIIT</h1>
+      <p class="text-xs text-zinc-400 mb-4">Guía rápida para entrenar mejor y sin lesiones</p>
+      <div class="flex bg-[#141417] border border-[#26262B] rounded-2xl p-1 gap-1 mb-4">${tabsHtml}</div>
+      ${body}
+    </div>
+  `;
+}
+
+function setLearnTab(tab) { learnTab = tab; renderScreen(); }
+
+/* ============================================================================
+   19. PANTALLA 8: PERFIL, PLANES Y PASE PARA 1 AMIGO
+============================================================================ */
+function renderProfileScreen() {
+  const plans = [
+    { id: 'gratis', name: 'Gratis', price: '$0', desc: 'Con anuncios sutiles · Niveles 1–3 libres (4–5 con anuncio corto).' },
+    { id: 'mensual', name: 'Pro Mensual', price: '$49 MXN/mes', desc: 'Sin anuncios · Niveles 1–5 · 4 plantillas completas.' },
+    { id: 'full', name: 'Full + 1 Amigo', price: '$349 MXN único', desc: 'Vitalicio · Incluye 1 invitación gratuita vinculada para un amigo.' }
+  ];
+
+  const planCards = plans.map(p => {
+    const active = appState.plan === p.id;
+    return `
+      <button onclick="selectPlan('${p.id}')" class="btn-press w-full text-left rounded-2xl p-3.5 border transition ${active ? 'bg-sky-500/12 border-sky-400/60' : 'bg-[#141417] border-[#26262B] hover:border-zinc-500'}">
+        <div class="flex items-center justify-between">
+          <p class="text-sm font-extrabold text-white">${p.name}</p>
+          <span class="text-xs font-black tabular-nums ${active ? 'text-sky-300' : 'text-zinc-300'}">${p.price}</span>
+        </div>
+        <p class="text-[11px] text-zinc-400 mt-1">${p.desc}</p>
+        ${active ? `<span class="inline-block mt-2 px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 text-[9.5px] font-black uppercase">Plan activo (demo)</span>` : ''}
+      </button>
+    `;
+  }).join('');
+
+  const friendCard = appState.plan === 'full' ? `
+    <div class="bg-amber-400/10 border border-amber-400/35 rounded-3xl p-4 mt-4">
+      <p class="text-xs font-black text-amber-300 uppercase tracking-wider mb-1">Pase gratuito para 1 amigo</p>
+      <p class="text-[11px] text-zinc-300 mb-3">Comparte tu código único para que tu amigo desbloquee Full sin pagar.</p>
+      <div class="flex items-center gap-2 mb-2.5">
+        <div class="flex-1 bg-[#0b0b0f] border border-amber-400/40 rounded-xl px-3 py-2 text-sm font-black tracking-widest text-white text-center tabular-nums">${appState.inviteCode}</div>
+        <button onclick="copyInviteCode()" class="btn-press px-3 py-2 rounded-xl bg-amber-400 text-[#121212] text-xs font-black">Copiar</button>
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <button onclick="shareInviteWhatsApp()" class="btn-press py-2 rounded-xl bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-[11px] font-bold">Enviar WhatsApp</button>
+        <button onclick="redeemFriendCode()" class="btn-press py-2 rounded-xl bg-[#141417] border border-[#26262B] text-zinc-200 text-[11px] font-bold">${appState.friendClaimed ? '✓ Amigo activo' : 'Simular canje'}</button>
+      </div>
+    </div>
+  ` : '';
+
+  return `
+    <div class="px-5 pt-5 pb-8 animate-fade-up">
+      <h1 class="text-2xl font-extrabold text-white tracking-tight mb-4">Tu perfil</h1>
+
+      <div class="bg-[#141417] border border-[#26262B] rounded-3xl p-4 mb-5 flex flex-col gap-3">
+        <div>
+          <label class="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">Nombre de usuario</label>
+          <input id="inpUsername" type="text" value="${appState.profile.username}" placeholder="ej. alex_hiit" class="mt-1 w-full bg-[#09090b] border border-[#26262B] rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-sky-500">
+        </div>
+        <div>
+          <label class="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">Correo electrónico</label>
+          <input id="inpEmail" type="email" value="${appState.profile.email}" placeholder="tu@correo.com" class="mt-1 w-full bg-[#09090b] border border-[#26262B] rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-sky-500">
+        </div>
+        <div>
+          <label class="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">Edad (18–80 · adapta resistencia y carga)</label>
+          <input id="inpAge" type="number" min="18" max="80" value="${appState.profile.age}" class="mt-1 w-full bg-[#09090b] border border-[#26262B] rounded-xl px-3 py-2 text-xs text-white tabular-nums focus:outline-none focus:border-sky-500">
+        </div>
+        <div>
+          <label class="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">Escala de tu máquina (opcional)</label>
+          <select id="inpScale" class="mt-1 w-full bg-[#09090b] border border-[#26262B] rounded-xl px-2.5 py-2 text-xs text-white focus:outline-none focus:border-sky-500">
+            <option value="10" ${appState.profile.machineScale === 10 ? 'selected' : ''}>0–10 Estándar</option>
+            <option value="20" ${appState.profile.machineScale === 20 ? 'selected' : ''}>0–20 Spinning</option>
+          </select>
+        </div>
+        <!-- Solo lectura: la calibración ahora es automática post-entreno -->
+        <div class="bg-[#09090b] border border-[#26262B] rounded-xl px-3 py-2.5 flex items-center justify-between gap-2">
+          <div>
+            <p class="text-[10px] font-bold uppercase tracking-wider text-zinc-400">Calibración automática</p>
+            <p class="text-[10.5px] text-zinc-500">Se ajusta sola al terminar cada sesión</p>
+          </div>
+          <span class="px-2.5 py-1 rounded-lg text-[11px] font-black tabular-nums bg-sky-500/15 text-sky-300 border border-sky-500/30 whitespace-nowrap">
+            ${appState.profile.fitnessAdjust === 0 ? 'Equilibrada (0)' : appState.profile.fitnessAdjust > 0 ? `Reto (+${appState.profile.fitnessAdjust})` : `Suave (${appState.profile.fitnessAdjust})`}
+          </span>
+        </div>
+        <button onclick="saveProfileForm()" class="btn-press w-full py-2.5 rounded-xl bg-white text-black text-xs font-extrabold mt-1">Guardar cuenta</button>
+      </div>
+
+      <p class="text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-2.5">Planes y suscripción (demo)</p>
+      <div class="flex flex-col gap-2.5">${planCards}</div>
+      ${friendCard}
+
+      <!-- Selector discreto de velocidad para pruebas en el gimnasio (móvil) -->
+      <div class="mt-6 bg-[#111115] border border-[#222229] rounded-2xl p-3.5 flex items-center justify-between gap-3">
+        <div class="min-w-0">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <p class="text-[11px] font-bold text-zinc-300">Velocidad del timer</p>
+            <span id="profileSpeedBadge" class="text-[9.5px] font-black tabular-nums ${demoSpeed === 1 ? 'text-sky-400' : 'text-emerald-400'}">${demoSpeed === 1 ? '1× Real' : '10× Demo'}</span>
+          </div>
+          <p class="text-[10px] text-zinc-500 mt-0.5 leading-snug">Activa 10× solo para ver rápido el final y confeti.</p>
+        </div>
+        <div class="inline-flex bg-[#09090b] border border-[#26262B] rounded-xl p-0.5 gap-0.5 flex-shrink-0">
+          <button id="profileSpeed1" onclick="setDemoSpeed(1)" class="btn-press px-3 py-2 rounded-lg text-[10.5px] font-bold ${demoSpeed === 1 ? 'bg-white text-black' : 'text-zinc-400'}">1× Real</button>
+          <button id="profileSpeed10" onclick="setDemoSpeed(10)" class="btn-press px-3 py-2 rounded-lg text-[10.5px] font-bold ${demoSpeed === 10 ? 'bg-emerald-400 text-[#121212]' : 'text-zinc-400'}">10× Demo</button>
+        </div>
+      </div>
+
+      <button onclick="openDeleteAccountModal()" class="w-full mt-3 py-2.5 rounded-xl border border-rose-500/25 text-rose-400 text-[11px] font-bold hover:bg-rose-500/10">
+        Eliminar cuenta y datos (Google Play)
+      </button>
+    </div>
+  `;
+}
+
+function saveProfileForm() {
+  const u = (document.getElementById('inpUsername').value || 'invitado').trim().replace(/^@/, '');
+  const e = (document.getElementById('inpEmail').value || '').trim();
+  const a = Math.max(18, Math.min(80, Number(document.getElementById('inpAge').value) || 33));
+  const sc = Number(document.getElementById('inpScale').value) === 20 ? 20 : 10;
+
+  appState.profile = { ...appState.profile, username: u, email: e, age: a, machineScale: sc, isRegistered: !!e };
+  saveState();
+  syncDemoPanelUI();
+  syncUnlockedAchievements(false);
+  showToast(`Guardado · ${a} años · Escala 0–${sc}`, 'success');
+  renderScreen();
+}
+
+function selectPlan(planId) {
+  appState.plan = planId;
+  saveState();
+  syncUnlockedAchievements(false);
+  showToast(`Plan cambiado a ${planId === 'full' ? 'Full + 1 Amigo' : planId === 'mensual' ? 'Pro Mensual' : 'Gratis'}`, 'success');
+  renderScreen();
+}
+
+function copyInviteCode() {
+  try {
+    const temp = document.createElement('textarea');
+    temp.value = appState.inviteCode;
+    document.body.appendChild(temp);
+    temp.select();
+    document.execCommand('copy');
+    document.body.removeChild(temp);
+    appState.stats.inviteCopied = true;
+    saveState();
+    syncUnlockedAchievements(false);
+    showToast(`Código ${appState.inviteCode} copiado`, 'success');
+  } catch (e) {
+    showToast('Código: ' + appState.inviteCode);
+  }
+}
+
+function shareInviteWhatsApp() {
+  appState.stats.inviteCopied = true;
+  saveState();
+  syncUnlockedAchievements(false);
+  showToast('Abriendo WhatsApp con enlace y código...', 'success');
+}
+
+function redeemFriendCode() {
+  appState.friendClaimed = true;
+  saveState();
+  syncUnlockedAchievements(false);
+  showToast('Pase vinculado a 1 amigo (límite alcanzado)', 'success');
+  renderScreen();
+}
+
+function openDeleteAccountModal() {
+  openModal(`
+    <div class="text-center">
+      <h3 class="text-base font-extrabold text-white">¿Eliminar cuenta y datos?</h3>
+      <p class="text-xs text-zinc-400 mt-1.5 mb-4">Esta acción borra tu perfil, historial y logros locales (flujo exigido por Google Play).</p>
+      <div class="flex flex-col gap-2">
+        <button onclick="confirmDeleteAccount()" class="btn-press w-full py-2.5 rounded-xl bg-rose-500 text-white text-xs font-extrabold">Sí, eliminar todo</button>
+        <button onclick="closeModal()" class="py-2 text-xs font-semibold text-zinc-400">Cancelar</button>
+      </div>
+    </div>
+  `);
+}
+
+function confirmDeleteAccount() {
+  closeModal();
+  resetDemo();
+  showToast('Cuenta y datos eliminados');
+}
+
+/* ============================================================================
+   20. NAVEGACIÓN, MODALES INFORMATIVOS Y CONTROLES DEMO
+============================================================================ */
+function navigateTab(tab) {
+  if (currentScreen === 'active' && tab !== 'active') stopWorkoutTimer();
+  currentScreen = tab;
+  renderScreen();
+}
+
+function dismissAccountCard() {
+  appState.dismissedAccountCard = true;
+  saveState();
+  renderScreen();
+}
+
+function selectMachine(id) {
+  selectedMachine = id;
+  currentScreen = 'time';
+  renderScreen();
+}
+
+function selectMinutes(min) {
+  selectedMinutes = min;
+  currentScreen = 'level';
+  renderScreen();
+}
+
+function showInfoModal(topic) {
+  const content = topic === 'time'
+    ? { title: '¿Qué tiempo elegir?', body: '10–15 min son perfectos para crear hábito diario. 20–25 min maximizan la quema calórica y la resistencia cardiovascular. Todos incluyen calentamiento y enfriamiento.' }
+    : { title: '¿Qué significan los niveles?', body: 'Cada nivel ajusta la duración del sprint frente al descanso y la carga base de la máquina. Los niveles 4 y 5 desbloquean mayor exigencia y están incluidos en Pro y Full.' };
+  openModal(`
+    <div>
+      <h3 class="text-base font-extrabold text-white mb-2">${content.title}</h3>
+      <p class="text-xs text-zinc-400 leading-relaxed mb-4">${content.body}</p>
+      <button onclick="closeModal()" class="btn-press w-full py-2.5 rounded-xl bg-white text-black text-xs font-extrabold">Entendido</button>
+    </div>
+  `);
+}
+
+function setDemoSpeed(spd) {
+  demoSpeed = spd === 1 ? 1 : 10;
+  if (activeWorkout) activeWorkout.lastTickAt = Date.now();
+  syncSpeedControlsUI();
+  showToast(demoSpeed === 1 ? 'Velocidad: 1× (tiempo real)' : 'Velocidad: 10× (modo demo rápido)');
+}
+
+// Sincroniza el estado visual de velocidad tanto en el panel escritorio como en Perfil móvil
+function syncSpeedControlsUI() {
+  const b1 = document.getElementById('btnSpeed1');
+  const b10 = document.getElementById('btnSpeed10');
+  const badge = document.getElementById('demoSpeedBadge');
+  if (b1 && b10 && badge) {
+    if (demoSpeed === 1) {
+      b1.className = 'btn-press py-1.5 rounded-xl text-xs font-bold border border-sky-400/50 bg-sky-500/20 text-sky-200';
+      b10.className = 'btn-press py-1.5 rounded-xl text-xs font-bold border border-[#2a2a33] bg-[#0e0e12] text-zinc-400';
+      badge.textContent = '1× Normal';
+      badge.className = 'text-[10px] font-black text-sky-400 tabular-nums';
+    } else {
+      b1.className = 'btn-press py-1.5 rounded-xl text-xs font-bold border border-[#2a2a33] bg-[#0e0e12] text-zinc-400';
+      b10.className = 'btn-press py-1.5 rounded-xl text-xs font-bold border border-sky-400/50 bg-sky-500/20 text-sky-200';
+      badge.textContent = '10× Demo';
+      badge.className = 'text-[10px] font-black text-emerald-400 tabular-nums';
+    }
+  }
+
+  const p1 = document.getElementById('profileSpeed1');
+  const p10 = document.getElementById('profileSpeed10');
+  const pBadge = document.getElementById('profileSpeedBadge');
+  if (p1 && p10 && pBadge) {
+    if (demoSpeed === 1) {
+      p1.className = 'btn-press px-3 py-2 rounded-lg text-[10.5px] font-bold bg-white text-black';
+      p10.className = 'btn-press px-3 py-2 rounded-lg text-[10.5px] font-bold text-zinc-400';
+      pBadge.textContent = '1× Real';
+      pBadge.className = 'text-[9.5px] font-black tabular-nums text-sky-400';
+    } else {
+      p1.className = 'btn-press px-3 py-2 rounded-lg text-[10.5px] font-bold text-zinc-400';
+      p10.className = 'btn-press px-3 py-2 rounded-lg text-[10.5px] font-bold bg-emerald-400 text-[#121212]';
+      pBadge.textContent = '10× Demo';
+      pBadge.className = 'text-[9.5px] font-black tabular-nums text-emerald-400';
+    }
+  }
+}
+
+function updateDemoAge(val) {
+  const a = Math.max(18, Math.min(80, Number(val) || 33));
+  appState.profile.age = a;
+  saveState();
+  const lbl = document.getElementById('demoAgeLabel');
+  if (lbl) lbl.textContent = `${a} años`;
+  if (['train', 'level', 'active', 'learn', 'profile'].includes(currentScreen)) {
+    renderScreen();
+  }
+}
+
+function updateDemoScale(sc) {
+  appState.profile.machineScale = sc === 20 ? 20 : 10;
+  saveState();
+  syncDemoPanelUI();
+  syncUnlockedAchievements(false);
+  showToast(`Escala máquina: 0–${appState.profile.machineScale}`);
+  renderScreen();
+}
+
+function syncDemoPanelUI() {
+  const slider = document.getElementById('demoAgeSlider');
+  const lbl = document.getElementById('demoAgeLabel');
+  const s10 = document.getElementById('demoScale10');
+  const s20 = document.getElementById('demoScale20');
+  if (slider) slider.value = appState.profile.age;
+  if (lbl) lbl.textContent = `${appState.profile.age} años`;
+  if (s10 && s20) {
+    const is20 = appState.profile.machineScale === 20;
+    s10.className = !is20 ? 'px-2 py-1 rounded-md text-[10px] font-bold bg-white text-black' : 'px-2 py-1 rounded-md text-[10px] font-bold text-zinc-400';
+    s20.className = is20 ? 'px-2 py-1 rounded-md text-[10px] font-bold bg-white text-black' : 'px-2 py-1 rounded-md text-[10px] font-bold text-zinc-400';
+  }
+  syncSpeedControlsUI();
+}
+
+function toggleZonesOverlay() {
+  showZonesOverlay = !showZonesOverlay;
+  const dot = document.getElementById('zonesToggleDot');
+  const btn = document.getElementById('zonesToggleBtn');
+  if (dot && btn) {
+    dot.className = showZonesOverlay ? 'w-2.5 h-2.5 rounded-full bg-sky-400' : 'w-2.5 h-2.5 rounded-full bg-zinc-600';
+    btn.classList.toggle('border-sky-400/60', showZonesOverlay);
+  }
+  updateChrome();
+  if (showZonesOverlay && currentScreen !== 'active') {
+    showToast('Zonas UX activas — entra a un entrenamiento para verlas', 'info');
+  }
+}
+
+function demoStartSpecific(machineId, minutes, level) {
+  selectedMachine = machineId;
+  selectedMinutes = minutes;
+  selectedLevel = level;
+  startWorkout();
+}
+
+function demoJumpTo(target) {
+  if (target === 'achievements') {
+    stopWorkoutTimer();
+    openAchievementsView();
+    return;
+  }
+  if (target === 'post') {
+    stopWorkoutTimer();
+    if (!lastCompletedSession) {
+      const { blocks, intervalsCount } = buildWorkoutBlocks('bicicleta', 15, 3);
+      const peakAdapted = getAdaptedMetrics('bicicleta', 3, 'work');
+      lastCompletedSession = {
+        id: 'demo_post',
+        date: new Date().toISOString(),
+        machine: 'bicicleta',
+        minutes: 15,
+        level: 3,
+        kcal: estimateKcal('bicicleta', 15, 3),
+        peakRes: peakAdapted.rightVal,
+        peakLabel: peakAdapted.rightLabel,
+        ageUsed: appState.profile.age,
+        blocks,
+        intervalsCount,
+        blocksCount: blocks.length,
+        calibrationAnswer: null,
+        newAchievements: getAllEvaluatedAchievements().filter(a => a.unlocked).slice(0, 2)
+      };
+    }
+    currentScreen = 'post';
+    renderScreen();
+    setTimeout(() => launchConfetti(105), 140);
+    return;
+  }
+  stopWorkoutTimer();
+  currentScreen = target;
+  renderScreen();
+}
+
+function resetDemo() {
+  stopWorkoutTimer();
+  try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+  appState = defaultState();
+  activeWorkout = null;
+  lastCompletedSession = null;
+  progressSubTab = 'summary';
+  achCategoryFilter = 'all';
+  shareTemplate = 'fire';
+  shareFormat = '9:16';
+  firePhotoBg = false;
+  demoSpeed = 1;
+  syncUnlockedAchievements(true);
+  syncDemoPanelUI();
+  currentScreen = 'train';
+  renderScreen();
+  showToast('Demo reiniciada a valores iniciales');
+}
+
+// Actualizar reloj de barra Android simulada cada 30s
+function updateStatusClock() {
+  const el = document.getElementById('statusClock');
+  if (!el) return;
+  const d = new Date();
+  el.textContent = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+
+// Arranque seguro cuando la ventana termina de cargar
+window.onload = function () {
+  try {
+    updateStatusClock();
+    setInterval(updateStatusClock, 30000);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && currentScreen === 'active' && activeWorkout && !activeWorkout.paused) {
+        requestWakeLock();
+      }
+    });
+    syncDemoPanelUI();
+    renderScreen();
+  } catch (e) {
+    console.error('Error iniciando PulsoHIIT:', e);
+  }
+};
+</script>
+</body>
+</html>
